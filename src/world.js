@@ -1,6 +1,7 @@
 import * as T from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
-import { random, matte, gold, ellipsoid, makePine, makeFrog, makeStar, pineRadius, gift } from './models.js';
+import { random, matte, gold, ellipsoid, makePine, makeStar, pineRadius, gift } from './models.js';
+import { makePhotoFrog } from './photo-frogs.js';
 
 const get = id => document.getElementById(id);
 const world = get('world');
@@ -145,21 +146,23 @@ function start() {
   tree.add(wire);
 
   const frogs=[
-    {key:'angel',name:'天使奶蛙',line:'把今天的好运，分你一半。',type:4,y:7.12,a:1.47,s:.94},
-    {key:'shy',name:'捧脸奶蛙',line:'被你发现啦。圣诞快乐！',type:0,y:5.89,a:2.09,s:1.09},
-    {key:'laugh',name:'大笑奶蛙',line:'哈哈哈，今晚要笑个够！',type:1,y:5.1,a:.88,s:1.12},
-    {key:'wave',name:'摇摆奶蛙',line:'嘘，跟着铃铛的节拍。',type:3,y:3.72,a:1.87,s:1.04},
-    {key:'cheer',name:'点赞奶蛙',line:'这棵圣诞树，给你一百分。',type:2,y:2.88,a:.53,s:1.12},
-    {key:'dance',name:'跳舞奶蛙',line:'一起来跳一支雪夜舞吧。',type:5,y:2.0,a:2.30,s:1.18},
-    {key:'shy',name:'捧脸奶蛙',line:'雪花落到我的圣诞帽上了。',type:0,y:3.05,a:3.60,s:1.13},
-    {key:'laugh',name:'大笑奶蛙',line:'轮到我在树后面讲笑话！',type:1,y:4.64,a:4.30,s:1.06},
-    {key:'dance',name:'跳舞奶蛙',line:'你转一圈，我也转一圈。',type:5,y:5.87,a:5.20,s:1.02},
-    {key:'cheer',name:'点赞奶蛙',line:'转到背面也有礼物哦。',type:2,y:2.05,a:5.35,s:1.16}
+    {key:'angel',name:'天使奶蛙',line:'把今天的好运，分你一半。',y:7.12,a:1.47,s:.94},
+    {key:'shy',name:'捧脸奶蛙',line:'被你发现啦。圣诞快乐！',y:5.89,a:2.09,s:1.09},
+    {key:'laugh',name:'大笑奶蛙',line:'哈哈哈，今晚要笑个够！',y:5.1,a:.88,s:1.12},
+    {key:'wave',name:'摇摆奶蛙',line:'嘘，跟着铃铛的节拍。',y:3.72,a:1.87,s:1.04},
+    {key:'cheer',name:'点赞奶蛙',line:'这棵圣诞树，给你一百分。',y:2.88,a:.53,s:1.12},
+    {key:'dance',name:'跳舞奶蛙',line:'一起来跳一支雪夜舞吧。',y:2.0,a:2.30,s:1.18},
+    {key:'shy',name:'捧脸奶蛙',line:'雪花落到我的圣诞帽上了。',y:3.05,a:3.60,s:1.13},
+    {key:'laugh',name:'大笑奶蛙',line:'轮到我在树后面讲笑话！',y:4.64,a:4.30,s:1.06},
+    {key:'dance',name:'跳舞奶蛙',line:'你转一圈，我也转一圈。',y:5.87,a:5.20,s:1.02},
+    {key:'cheer',name:'点赞奶蛙',line:'转到背面也有礼物哦。',y:2.05,a:5.35,s:1.16}
   ];
   frogs.forEach(f=>{
-    const model=makeFrog(f.type),rad=pineRadius(f.y)*.99+.37;
+    const model=makePhotoFrog(f.key),rad=pineRadius(f.y)*.99+.42;
     model.position.set(Math.cos(f.a)*rad,f.y,Math.sin(f.a)*rad);
-    model.rotation.y=Math.PI/2-f.a;
+    const outward=Math.atan2(Math.cos(f.a),Math.sin(f.a));
+    f.yaw=Math.sin(f.a)>0?outward*.59:outward;
+    model.rotation.y=f.yaw;
     model.scale.setScalar(f.s);
     tree.add(model);
     model.traverse(child=>{child.userData.frog=f});
@@ -272,7 +275,7 @@ function start() {
       const bounce=elapsed<870&&!reduced? Math.sin(elapsed*.010)*Math.pow(1-elapsed/870,2):0;
       f.model.position.y=f.y+bounce*.35;
       f.model.rotation.z=bounce*.39+(reduced?0:Math.sin(t*.0014+i)*.047);
-      f.model.rotation.y=Math.PI/2-f.a+bounce*.54;
+      f.model.rotation.y=f.yaw+bounce*.54;
     });
     renderer.render(scene,camera);
   });

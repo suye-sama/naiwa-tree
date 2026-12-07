@@ -3,7 +3,7 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "build": "esbuild src/world.js --bundle --minify --legal-comments=eof --outfile=dist/world.js"
+    "build": "esbuild src/world.js --bundle --minify --legal-comments=eof --loader:.webp=dataurl --outfile=dist/world.js"
   },
   "dependencies": { "three": "0.183.1" },
   "devDependencies": { "esbuild": "0.28.2" }

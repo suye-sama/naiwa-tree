@@ -14,37 +14,43 @@ import skirt from '../dist/assets/skirt.webp';
 import tongue from '../dist/assets/tongue.webp';
 import thought from '../dist/assets/thought.webp';
 import { random } from './models.js';
+import { characterGeometry } from './characters.js';
 
 // Local poster frames and animations from https://naiwahub.com/zh/memes?format=animated
 export const memes = [
-  ['shy','捧脸奶蛙',shy,0xf4bc75], ['pink','委屈奶蛙',pink,0xf581b7],
-  ['wave','摇摆奶蛙',wave,0x83d8bd], ['purple','紫宝石奶蛙',purple,0xac90fa],
-  ['laugh','大笑奶蛙',laugh,0xfcd37b], ['shades','墨镜奶蛙',shades,0x76c7f4],
-  ['angel','天使奶蛙',angel,0xf6ded0], ['sleepy','睡帽奶蛋',sleepy,0xfbdc7d],
-  ['cheer','点赞奶蛙',cheer,0x8be0c2], ['skirt','百褶裙奶蛙',skirt,0xb5a5ff],
-  ['dance','跳舞奶蛙',dance,0xf2a370], ['huh','疑惑奶蛙',huh,0x97d6e9],
-  ['tongue','吐舌奶蛙',tongue,0xff9d91], ['thought','思考奶蛙',thought,0xf5c18e]
-].map(([key,name,image,edge])=>({key,name,image,edge}));
+  ['shy','捧脸奶蛙',shy], ['pink','委屈奶蛙',pink],
+  ['wave','摇摆奶蛙',wave], ['purple','紫宝石奶蛙',purple],
+  ['laugh','大笑奶蛙',laugh], ['shades','墨镜奶蛙',shades],
+  ['angel','天使奶蛙',angel], ['sleepy','睡帽奶蛋',sleepy],
+  ['cheer','点赞奶蛙',cheer], ['skirt','百褶裙奶蛙',skirt],
+  ['dance','跳舞奶蛙',dance], ['huh','疑惑奶蛙',huh],
+  ['tongue','吐舌奶蛙',tongue], ['thought','思考奶蛙',thought]
+].map(([key,name,image])=>({key,name,image}));
 
 const turn = Math.PI*2;
 export const formationNames = { tree:'圣诞树', heart:'爱心', star:'星星' };
-const treePoint = (y,radius,a) => target(Math.cos(a)*radius,y,Math.sin(a)*radius,Math.PI/2-a);
-function target(x,y,z,yaw) {
-  return { position:new T.Vector3(x,y,z), rotation:new T.Quaternion().setFromEuler(new T.Euler(0,yaw,0)) };
+const treePoint = (y,radius,a,lean=0) => target(Math.cos(a)*radius,y,Math.sin(a)*radius,Math.PI/2-a,lean);
+function target(x,y,z,yaw,lean=0) {
+  return { position:new T.Vector3(x,y,z), rotation:new T.Quaternion().setFromEuler(new T.Euler(0,yaw,lean,'YXZ')) };
 }
 function treeLayout() {
-  const crown = [treePoint(8.93,0,Math.PI/2)];
+  const crown = [treePoint(8.51,0,Math.PI/2)];
+  // Each tier starts with a wide skirt and narrows before the next skirt begins.
   const tiers = [
-    [.63,3.54,27],[1.52,3.30,25],[2.43,2.81,22],[3.34,2.24,19],[4.25,1.94,16],
-    [5.16,1.55,14],[6.07,1.14,11],[6.99,.77,8],[7.93,.44,5]
+    [1.27,3.57,21],[1.98,2.66,17],[2.61,1.67,13],
+    [3.22,2.72,15],[3.92,1.91,11],[4.55,1.16,8],
+    [5.14,1.88,10],[5.84,1.17,7],[6.49,.66,5],
+    [7.05,.97,5],[7.78,.45,3]
   ];
   for(const [row,[y,radius,count]] of tiers.entries()) {
     for(let i=0;i<count;i++){
-      const angle=turn*(i+.5*(row%2))/count + row*.22;
-      const taper=radius*(1+.035*Math.cos(5*angle));
-      crown.push(treePoint(y+.09*Math.sin(3*angle+row),taper,angle));
+      const angle=turn*(i+.5*(row%2))/count + row*.24;
+      const branch=Math.cos(5*angle+row*.7);
+      const spread=radius*(1+.056*branch);
+      crown.push(treePoint(y-.16*branch,spread,angle,.10*Math.cos(3*angle+row)));
     }
   }
+  for(let i=0;i<4;i++)crown.push(treePoint(.53,.39,turn*i/4+.13));
   return crown;
 }
 
@@ -75,11 +81,11 @@ function solidLayout(outline, isHeart) {
       spots.push(target(p.x,p.y+4.65,z,outward));
     }
   }
-  band(38,1,0,.2);
+  band(34,1,0,.2);
   for(const side of [1,-1]){
-    band(25,.91,side*1.05,side===1?.23:.7);
-    band(19,.65,side*1.56,.6);
-    band(10,.34,side*1.88,.32);
+    band(19,.91,side*1.05,side===1?.23:.7);
+    band(15,.65,side*1.56,.6);
+    band(8,.34,side*1.88,.32);
     spots.push(target(0,4.65+(isHeart?.18:0),side*2.06,side===1?0:Math.PI));
   }
   return spots;
@@ -94,52 +100,23 @@ export const formations = {
 };
 export const pieceCount = tree.length;
 
-function makeBadgeGeometry() {
-  const face=new T.Shape();
-  for(let i=0;i<40;i++){
-    const x=Math.cos(turn*i/40), y=Math.sin(turn*i/40);
-    const u=.439*Math.sign(x)*Math.abs(x)**.72, v=.439*Math.sign(y)*Math.abs(y)**.72;
-    if(i===0)face.moveTo(u,v);else face.lineTo(u,v);
-  }
-  face.closePath();
-  const UVGenerator={
-    generateTopUV(_geo, vertices, ia, ib, ic) {
-      return [ia,ib,ic].map(i=>new T.Vector2(.5+vertices[i*3]*(vertices[i*3+2]<.075?-1:1),.5+vertices[i*3+1]));
-    },
-    generateSideWallUV:T.ExtrudeGeometry.WorldUVGenerator?.generateSideWallUV ??
-      (()=>[new T.Vector2(),new T.Vector2(),new T.Vector2(),new T.Vector2()])
-  };
-  return new T.ExtrudeGeometry(face,{
-    depth:.15,bevelEnabled:true,bevelSegments:2,bevelThickness:.055,bevelSize:.044,steps:1,UVGenerator
-  }).translate(0,0,-.075);
-}
-
 export function createMosaic(parent){
-  const randomize=random(3675), loader=new T.TextureLoader(), geometry=makeBadgeGeometry();
+  const randomize=random(3675);
+  const material=new T.MeshStandardMaterial({
+    vertexColors:true,roughness:.44,metalness:.035,emissive:0x1e1723,emissiveIntensity:.14
+  });
   const entries = formations.tree.map((spot,i)=>{
     const memeIndex=(i*9+Math.floor(randomize()*memes.length))%memes.length;
     return {
       memeIndex, position:spot.position.clone(), rotation:spot.rotation.clone(),
-      scale:.83+randomize()*.17, seed:randomize(), delay:randomize()*.22, tapped:-2000,
+      scale:.77+randomize()*.17, delay:randomize()*.22, tapped:-2000,
       burst:new T.Vector3((randomize()-.5)*7,(randomize()-.34)*6,(randomize()-.5)*8),
       axis:new T.Vector3(randomize()-.5,randomize()-.5,randomize()-.5).normalize()
     };
   });
   const batches=memes.map((m,memeIndex)=>{
     const items=entries.filter(item=>item.memeIndex===memeIndex);
-    const map=loader.load(m.image,texture=>{
-      const aspect=texture.image.width/texture.image.height;
-      texture.repeat.set(Math.min(1,1/aspect),Math.min(1,aspect));
-      texture.offset.set((1-texture.repeat.x)/2,(1-texture.repeat.y)/2);
-    });
-    map.colorSpace=T.SRGBColorSpace;map.anisotropy=4;
-    const image=new T.MeshStandardMaterial({
-      map,emissiveMap:map,emissive:0xbfac94,emissiveIntensity:.55,roughness:.63
-    });
-    const rim=new T.MeshStandardMaterial({
-      color:m.edge,emissive:m.edge,emissiveIntensity:.13,roughness:.35,metalness:.42
-    });
-    const mesh=new T.InstancedMesh(geometry,[image,rim],items.length);
+    const mesh=new T.InstancedMesh(characterGeometry(m.key),material,items.length);
     mesh.instanceMatrix.setUsage(T.DynamicDrawUsage);
     mesh.frustumCulled=false;
     // Raycasting uses this sphere even as instances travel between layouts.

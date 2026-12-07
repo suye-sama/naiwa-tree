@@ -35,3 +35,16 @@ export function gift(parent, x,z,size,color,ribbon,rotation){
   }
   ellipsoid(gift,wrap,0,size*.884,0,size*.073,size*.062,size*.073);
 }
+export function starTopper() {
+  const shape = new T.Shape();
+  for(let i=0;i<10;i++){
+    const angle = Math.PI/2 + Math.PI*i/5, r = i%2===0 ? .52 : .245;
+    const x = r*Math.cos(angle), y = r*Math.sin(angle);
+    if(i===0)shape.moveTo(x,y);else shape.lineTo(x,y);
+  }
+  shape.closePath();
+  return new T.Mesh(
+    new T.ExtrudeGeometry(shape,{depth:.13,bevelThickness:.035,bevelSize:.04,bevelSegments:2}).translate(0,0,-.065),
+    new T.MeshStandardMaterial({color:0xffd477,roughness:.28,metalness:.43,emissive:0xf0a436,emissiveIntensity:1.12})
+  );
+}

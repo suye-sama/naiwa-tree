@@ -1,6 +1,6 @@
 import * as T from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
-import { random, matte, ellipsoid, gift } from './models.js';
+import { random, matte, ellipsoid, gift, starTopper } from './models.js';
 import { createMosaic, formations, formationNames, memes, pieceCount } from './mosaic.js';
 
 const get = id => document.getElementById(id);
@@ -64,6 +64,27 @@ function start() {
     sprite.position.set(x,y,z);sprite.scale.setScalar(size);parent.add(sprite);return sprite;
   }
   const mosaic=createMosaic(scene);
+  const topper=starTopper();
+  topper.position.set(0,9.53,0);
+  scene.add(topper);
+  const topperGlow=halo(0xffab48,0,9.53,0,2.3,.74);
+  const ribbons=new T.Group();
+  const ribbonMaterial=matte(0x5cae83,.5,.21);
+  const lampMaterial=new T.MeshStandardMaterial({color:0xffcc89,emissive:0xffa73f,emissiveIntensity:1.27});
+  for(const [row,[y,span]] of [[1.07,3.53],[3.02,2.67],[4.94,1.83],[6.87,.94]].entries()){
+    const points=[];
+    for(let i=0;i<80;i++){
+      const a=i*Math.PI/40;
+      const r=span*(1+.058*Math.cos(5*a+row*2.1));
+      const p=new T.Vector3(r*Math.cos(a),y+.13*Math.cos(5*a+row*2.1),r*Math.sin(a));
+      points.push(p);
+      if(i%5===row)ellipsoid(ribbons,lampMaterial,p.x,p.y-.052,p.z,.043,.046,.043);
+    }
+    const loop=new T.CatmullRomCurve3(points,true);
+    ribbons.add(new T.Mesh(new T.TubeGeometry(loop,96,.027,6,true),ribbonMaterial));
+  }
+  scene.add(ribbons);
+  let topperSize=1;
   const moonGlow=halo(0x818aff,-9,9,-15,15,.32);
   moonGlow.material.depthTest=false;moonGlow.renderOrder=-2;
   halo(0xe788e8,8,4,-11,13,.20).renderOrder=-1;
@@ -86,7 +107,7 @@ function start() {
   }
   const colors=[[0xa93858,0xe9b763],[0x327b6f,0xffc77b],[0x593e80,0xefbfd1],[0xb97b4d,0xf4dbc6]];
   [[-2.72,.92,.67],[2,1.84,.86],[-1.95,2.04,.85],[2.65,1.15,.57],[1.1,2.64,.57],[-2.76,-.76,.56],[1.96,-1.36,.70]].forEach(([x,z,size],i)=>{
-    gift(scene,x,z,size,...colors[i%colors.length],r()*1.5);
+    gift(scene,x,z,size*.85,...colors[i%colors.length],r()*1.5);
   });
 
   const distant=new T.InstancedMesh(new T.ConeGeometry(1,1,9),matte(0xffffff,1),340);
@@ -133,7 +154,7 @@ function start() {
     notifyTimer=setTimeout(()=>get('status').textContent='',1850);
   }
   const formationButtons=[...document.querySelectorAll('[data-formation]')];
-  get('total').textContent=memes.length+' 款表情 · '+pieceCount+' 块挂件';
+  get('total').textContent=memes.length+' 款表情 · '+pieceCount+' 个角色';
 
   function form(name, replay=false){
     if(name===current&&!replay)return;
@@ -181,12 +202,12 @@ function start() {
   if(matchMedia('(pointer: coarse)').matches)get('hint').textContent='单指旋转 · 双指缩放 · 轻点奶蛙';
 
   function hideReaction(){
-    selected=null;gifOpen=false;get('reaction').hidden=true;get('gif').hidden=true;get('gif').removeAttribute('src');
+    selected=null;gifOpen=false;get('reaction').hidden=true;get('gif').removeAttribute('src');
   }
   function reveal(f) {
     selected=memes[f.memeIndex];f.tapped=performance.now();gifOpen=false;
     get('frog-name').textContent=selected.name;get('reaction').hidden=false;
-    get('gif').hidden=true;get('gif').removeAttribute('src');get('gif-button').textContent='看原版动图';
+    get('gif').src=selected.image;get('gif').alt=selected.name+'原图';get('gif-button').textContent='看原版动图';
     get('gif-button').setAttribute('aria-expanded','false');
     playBell(880);
   }
@@ -194,9 +215,9 @@ function start() {
   get('gif-button').onclick=()=>{
     if(!selected)return;
     gifOpen=!gifOpen;
-    const image=get('gif');image.hidden=!gifOpen;image.alt=selected.name+'动图';
+    const image=get('gif');image.alt=selected.name+(gifOpen?'动图':'原图');
     if(gifOpen)image.src='assets/'+selected.key+'-anim.webp';
-    else image.removeAttribute('src');
+    else image.src=selected.image;
     get('gif-button').textContent=gifOpen?'收起动图':'看原版动图';
     get('gif-button').setAttribute('aria-expanded',String(gifOpen));
   };
@@ -268,6 +289,15 @@ function start() {
     }
     animateForm(t);
     mosaic.draw(t,reduced);
+    const topperTarget=current==='tree'&&!morph?1:0;
+    topperSize=reduced?topperTarget:T.MathUtils.damp(topperSize,topperTarget,7,dt);
+    topper.visible=topperSize>.025;topperGlow.visible=topper.visible;
+    ribbons.visible=topper.visible;
+    ribbons.scale.setScalar(topperSize);
+    topper.scale.setScalar(topperSize);
+    topperGlow.material.opacity=topperSize*.74;
+    if(!reduced)topper.rotation.y=.33*Math.sin(t*.0013);
+
     renderer.render(scene,camera);
   });
   world.dataset.ready='true';

@@ -1,5 +1,6 @@
 import * as T from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { surfaceFinish } from './character-material.js';
 import { random } from './models.js';
 
@@ -8,6 +9,9 @@ const fine = new T.SphereGeometry(1, 14, 9);
 const cap = new T.ConeGeometry(1, 1, 16);
 const halo = new T.TorusGeometry(1, .10, 7, 24);
 const crystal = new T.OctahedronGeometry(1);
+const pillow = new RoundedBoxGeometry(.36,.32,.16,3,.058);
+const rail = new T.CylinderGeometry(.022,.022,1,10);
+const toe = 0x785636;
 const zAxis = new T.Vector3(0, 0, 1);
 const yAxis = new T.Vector3(0, 1, 0);
 // Silhouettes follow the Naiwa Hub frames for the regular frog, the lankier
@@ -18,15 +22,16 @@ const profiles = {
   egg:[[0,-.55],[.145,-.541],[.275,-.52],[.351,-.456],[.413,-.366],[.453,-.231],[.457,-.097],[.423,.051],[.367,.197],[.296,.33],[.222,.432],[.13,.483],[0,.51]]
 };
 const profileFor = {
-  pink:'tall',shades:'tall',dance:'tall',skirt:'tall',angel:'tall',sleepy:'egg'
+  pink:'tall',shades:'tall',dance:'tall',skirt:'tall',angel:'tall',sleepy:'egg',bellylaugh:'tall',lean:'tall'
 };
-const foreheadLean = { shy:-.10,huh:.18,thought:-.10,pink:-.084,angel:-.06,dance:-.063 };
+const foreheadLean = { shy:-.10,huh:.18,thought:-.10,pink:-.084,angel:-.06,dance:-.063,lean:-.105,bellylaugh:-.069 };
 const facialFeatures = {
-  shy:[.384,.84,.28,.083],laugh:[.354,1.02,.33,.098],cheer:[.395,.83,.28,.073],
+  shy:[.384,.84,.28,.083],laugh:[.4,.92,.33,.108],cheer:[.395,.83,.28,.073],
   wave:[.407,.74,.28,.071],angel:[.405,.91,.277,.073],dance:[.416,.82,.29,.070],
   pink:[.408,.92,.31,.078],shades:[.372,.78,.37,.066],purple:[.366,.85,.285,.094],
   huh:[.345,.96,.325,.080],sleepy:[.234,.58,.24,.067],skirt:[.412,.81,.29,.065],
-  tongue:[.379,.84,.28,.073],thought:[.392,.87,.29,.073]
+  tongue:[.379,.84,.28,.073],thought:[.392,.87,.29,.073],
+  lean:[.395,.76,.31,.082],bellylaugh:[.419,.76,.32,.061],foot:[.416,.78,.32,.077]
 };
 const cream = 0xffeabb;
 const pupil = 0x130f14;
@@ -36,7 +41,7 @@ const gold = 0xfbd087;
 
 export function characterGeometry(key) {
   const parts=[];
-  const skin=key==='pink'?0xf095b5:key==='purple'?0xf8c256:key==='sleepy'?0xffd77a:0xf9cc58;
+  const skin=key==='pink'?0xf095b5:key==='purple'?0xf8c256:key==='sleepy'?0xffd77a:key==='foot'?0xf7b839:0xf9cc58;
   const silhouetteCurve=new T.SplineCurve((profiles[profileFor[key]||'frog']).map(([r,y])=>new T.Vector2(r,y)));
   const profile=silhouetteCurve.getPoints(36).map(({x,y})=>[Math.max(0,x),y]).sort((a,b)=>a[1]-b[1]);
   const lean=foreheadLean[key]||0;
@@ -187,25 +192,32 @@ export function characterGeometry(key) {
     if(key==='shades'){
       patch(0x231d2d,angle,y,.47,.056,.013,.009,side*.07);
       patch(0x61738a,angle-.10,y+.012,.12,.007,.028);
+    }else if(key==='bellylaugh'){
+      line(mouth,[-.23,-.10,0,.10,.23].map(u=>onSurface(angle+u,y-.019*(u/.23)**2,.013)),.011);
     }else{
       patch(key==='purple'?0x48a556:iris,angle,y,eyeWidth,eyeHeight,.007,.008);
       patch(pupil,angle-side*.023,y-.003,eyeWidth*.70,eyeHeight*.76,.017,.012);
       patch(0xfbf2c8,angle-.067,y+eyeHeight*.32,.031,.009,.030);
     }
-    if(!['sleepy','pink','dance','skirt','shades'].includes(key)){
+    if(!['sleepy','pink','dance','skirt','shades','bellylaugh','lean','foot'].includes(key)){
       ball(skin,side*.157,-.516,.084,.085,.046,.091,side*.10);
     }
   }
-  const mouthY=key==='sleepy'?.127:.216;
+  const mouthY=key==='sleepy'?.127:key==='laugh'?.159:key==='bellylaugh'?.278:.216;
   if(key==='shades'){
     line(0x292435,[-.52,-.29,0,.29,.52].map(a=>onSurface(a,eyeY+.014,.019)),.014);
   }
-  if(key==='pink'||key==='tongue'||key==='purple'||key==='dance'){
-    patch(mouth,0,mouthY, key==='pink'?.41:.31,key==='pink'?.06:.034,.01,.003,-.15);
+  if(['pink','tongue','purple','dance','bellylaugh','foot'].includes(key)){
+    const broad=key==='bellylaugh'||key==='foot';
+    patch(mouth,0,mouthY,broad?.48:key==='pink'?.41:.31,broad?.078:key==='pink'?.06:.034,.01,.003,-.15);
+    if(broad){
+      patch(0xfff0d6,-.015,mouthY+.028,.32,.021,.015,.001,-.12);
+      patch(0xe28372,.014,mouthY-.043,.22,.024,.017,.002);
+    }
     if(key==='pink'||key==='tongue')patch(0xef8a93,.028,mouthY-.026,.17,.022,.017,.006);
     if(key==='tongue')ball(0xf08089,.036,mouthY-.035,radiusAt(mouthY)*depth+.049,.047,.021,.059,.14);
   }else{
-    const arc=key==='laugh'?-.037:key==='cheer'||key==='angel'||key==='huh'?-.005:.027;
+    const arc=key==='laugh'?-.023:key==='cheer'||key==='angel'||key==='huh'?-.005:.027;
     line(mouth,[-.38,-.19,0,.19,.38].map(a=>onSurface(a,mouthY+arc*(a/.38)**2-(key==='huh'?.062*a:0),.011)),.0083);
   }
 
@@ -218,7 +230,10 @@ export function characterGeometry(key) {
     thought:[[.03,.208,.299],[.288,-.24,.315]],
     purple:[[.47,.26,.112],[.495,.21,.102]],
     skirt:[[.45,-.112,.171],[.50,.419,.10]],
-    sleepy:[[.26,-.17,.35],[.26,-.16,.35]]
+    sleepy:[[.233,-.17,.36],[.233,-.16,.36]],
+    lean:[[.43,-.206,.04],[.469,-.09,.147]],
+    bellylaugh:[[-.036,-.24,.396],[.023,-.19,.408]],
+    foot:[[-.118,-.023,.35],[-.07,-.081,.317]]
   };
   const ends=arms[key]||[[.388,-.154,.188],[.388,-.154,.188]];
   for (const [i,side] of [-1,1].entries()) {
@@ -227,7 +242,7 @@ export function characterGeometry(key) {
     const elbow=[side*(lifted?.45:.409),lifted?(p[1]-.12):Math.min(.015,p[1]-.06),lifted?.15:.106];
     limb(skin,[side*.306,.057,.04],elbow,.086);
     limb(skin,elbow,hand,.077);
-    const darkHand=(key==='cheer'||key==='thought')&&side===-1||key==='dance'||key==='angel'||key==='skirt'||key==='purple';
+    const darkHand=(key==='cheer'||key==='thought')&&side===-1||key==='dance'||key==='angel'||key==='skirt'||key==='purple'||key==='lean'||key==='bellylaugh';
     const glove=key==='skirt'||key==='purple'?0x37323b:0x776a42;
     ball(darkHand?glove:skin,...hand,.074,.081,.057,side*.14,fine);
     if(key==='shy')ball(skin,hand[0]-side*.014,hand[1]-.063,hand[2]-.017,.060,.112,.06,side*.21,fine);
@@ -252,13 +267,27 @@ export function characterGeometry(key) {
     add(cap,0xf5cf6f,[-.066,.519,-.022],[.235,.349,.204],bend);
     ball(0xffefd2,-.057,.398,.017,.281,.052,.204,.22);
     ball(0xffefd2,-.215,.636,-.023,.056,.055,.055);
-    ball(0xfff0dd,0,-.182,.366,.205,.197,.10,-.05);
-    for(const x of [-.125,.125]){
-      ball(0xffead9,x,-.028,.364,.077,.066,.081);
-      ball(0xffead9,x,-.334,.364,.077,.066,.081);
-    }
+    add(pillow,0xfff0dd,[0,-.186,.372],[1,1,1],new T.Quaternion().setFromAxisAngle(zAxis,-.05));
   }
-  if(['pink','dance','skirt','shades'].includes(key)){
+  if(key==='lean'){
+    for(const side of [-1,1]){
+      limb(skin,[side*.153,-.373,.067],[side*.191,-.476,.315],.098,.097);
+      ball(toe,side*.19,-.487,.34,.105,.079,.111,side*.10);
+    }
+    for(const x of [-.38,.01,.40])add(rail,0x484950,[x,-.224,-.335],[1,.64,1]);
+    add(rail,0x60636a,[.01,.095,-.335],[1,.84,1],new T.Quaternion().setFromAxisAngle(zAxis,Math.PI/2));
+  }
+  if(key==='foot'){
+    limb(skin,[.204,-.359,.041],[.278,-.218,.576],.128,.127);
+    ball(toe,.305,-.149,.630,.213,.272,.109,-.14);
+    const toeWidths=[.078,.070,.060,.048];
+    for(const [i,width] of toeWidths.entries()){
+      ball(toe,.115+i*.104,.077+(.031-i*.026),.638,width,.102-i*.015,.081,-i*.09);
+    }
+    limb(skin,[-.186,-.399,.05],[-.218,-.565,.190],.088,.102);
+    ball(skin,-.223,-.563,.219,.104,.060,.111);
+  }
+  if(['pink','dance','skirt','shades','bellylaugh'].includes(key)){
     for(const side of [-1,1]){
       const step=key==='dance'?.082*side:key==='shades'?.055*side:0;
       limb(skin,[side*.159,-.394,.036],[side*.152,-.654+step,.049],.089,.102);
@@ -284,6 +313,8 @@ export function characterGeometry(key) {
   const needsUniform=parts.some(g=>!g.index);
   const uniform=needsUniform?parts.map(g=>g.index?g.toNonIndexed():g):parts;
   const result=mergeGeometries(uniform);
+  if(key==='lean')result.rotateX(-.20);
+  if(key==='bellylaugh')result.rotateX(.26).rotateZ(.10);
   uniform.forEach((g,i)=>{if(g!==parts[i])g.dispose()});
   parts.forEach(g=>g.dispose());
   return result;

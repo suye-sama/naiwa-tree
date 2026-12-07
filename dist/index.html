@@ -1,19 +1,46 @@
 <!doctype html>
-<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="theme-color" content="#101521"><title>奶娃圣诞树 · 奶娃工坊</title><link rel="icon" href="data:,"><link rel="stylesheet" href="style.css"></head>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#090e19">
+<title>奶蛙圣诞树 · 冬夜奇遇</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="style.css">
+</head>
 <body>
-<header><div class="top wrap"><a class="brand" href="./" aria-label="奶娃工坊首页"><canvas id="logo" width="32" height="32" aria-hidden="true"></canvas><b>奶娃工坊</b><span>NAIWA STUDIO</span></a><div class="top-actions"><button id="music" aria-pressed="false"><i data-i="music"></i><span>音乐关</span></button><button class="help" id="help" aria-label="玩法说明"><i data-i="help"></i></button></div></div></header>
-<main class="wrap">
-<div class="intro"><div class="season"><i data-i="spark"></i> CHRISTMAS WORKSHOP</div><h1>奶娃圣诞树<span class="title-stars" aria-hidden="true">✦<small>✦</small></span></h1><p>在冬夜的森林里，装点一棵属于你的奶娃圣诞树。</p></div>
-<div class="workbench">
-<section class="stagebox" aria-label="圣诞树场景"><div class="viewport" id="viewport"><canvas id="scene" width="480" height="319" aria-label="互动像素圣诞树，点击树枝放置挂件，点击挂件欣赏动图" tabindex="0"></canvas>
-<div class="scene-label"><span></span> 冬夜森林</div><div class="scene-num"><i data-i="ornament"></i> <span id="count">0</span> 个挂件</div>
-<div id="toast" role="status"></div></div>
-<div class="scene-controls"><button id="snow" aria-pressed="true"><i data-i="snow"></i>飘雪</button><button id="lights" aria-pressed="true"><i data-i="bulb"></i>彩灯</button><span class="spacer"></span><button id="shake"><i data-i="shake"></i>摇一摇</button></div></section>
-<div class="side"><aside><div class="boxhead"><div class="boxicon"><i data-i="box"></i></div><h2>装饰盒</h2></div>
-<div class="tabs" role="tablist" aria-label="装饰类型"><button role="tab" aria-selected="true" id="babies">奶娃挂件</button><button role="tab" aria-selected="false" id="holidays">节日装饰</button></div>
-<div class="items" id="items" role="tabpanel" aria-label="可选装饰"></div>
-<p class="hint"><i data-i="cursor"></i>选好装饰，点击树枝挂上</p><div class="actions"><button id="save"><i data-i="download"></i>保存圣诞树</button><button id="reset" aria-label="恢复初始装饰" title="恢复初始装饰"><i data-i="reset"></i></button></div></aside><button class="wishcard" id="wish"><canvas id="envelope" width="32" height="32" aria-hidden="true"></canvas><span><strong>树下的祝福</strong><small id="wishtext"></small></span><i data-i="edit"></i></button></div>
-</div></main><footer class="wrap"><span><b>♥</b> Made with love &amp; pixels</span><a href="https://naiwahub.com/zh/memes?format=animated" target="_blank" rel="noopener">表情素材 · Naiwa Hub <i data-i="ext"></i></a></footer>
-<dialog id="dialog"><div id="detail"></div><button id="close" class="close" aria-label="关闭"><i data-i="x"></i></button></dialog>
-<script src="art.js"></script><script src="portraits.js"></script><script src="app.js"></script></body></html>
-
+<main>
+  <div id="world" aria-label="可旋转的 3D 奶蛙圣诞树"></div>
+  <div class="veil" aria-hidden="true"></div>
+  <header class="top">
+    <a class="brand" href="./"><span class="brand-icon" aria-hidden="true">✦</span><span>奶蛙圣诞夜</span></a>
+    <button id="sound" class="quiet" type="button" aria-pressed="false"><i data-icon="mute"></i><span>音乐关</span></button>
+  </header>
+  <section class="intro">
+    <p class="eyebrow"><span></span> NAIWA CHRISTMAS</p>
+    <h1>奶蛙<br>圣诞树<span> ✦</span></h1>
+    <p class="blurb">点一下枝头的奶蛙，<br>看看它会给你什么圣诞反应。</p>
+    <button class="light-button" type="button" id="lights" aria-pressed="true"><i data-icon="spark"></i><span>熄灭彩灯</span></button>
+  </section>
+  <section id="reaction" class="reaction" hidden aria-labelledby="frog-name">
+    <button class="close tool" id="close" type="button" aria-label="关闭"><i data-icon="close"></i></button>
+    <p class="eyebrow">树上的奶蛙</p><h2 id="frog-name"></h2>
+    <p id="frog-line"></p>
+    <button id="gif-button" type="button" class="quiet" aria-expanded="false">看原版动图</button>
+    <img id="gif" hidden alt="">
+  </section>
+  <div class="bottom">
+    <p class="gesture"><i data-icon="drag"></i> <span id="hint">拖动旋转 · 滚轮缩放 · 点击奶蛙</span></p>
+    <nav class="controls" aria-label="场景控制">
+      <button class="tool" id="snow" type="button" aria-label="飘雪" aria-pressed="true" title="飘雪"><i data-icon="snow"></i></button>
+      <button class="tool" id="spin" type="button" aria-label="自动旋转" aria-pressed="false" title="自动旋转"><i data-icon="orbit"></i></button>
+      <button class="tool" id="reset" type="button" aria-label="恢复视角" title="恢复视角"><i data-icon="reset"></i></button>
+    </nav>
+  </div>
+  <footer><a href="https://naiwahub.com/zh/memes?format=animated" target="_blank" rel="noopener">动图素材 · Naiwa Hub</a></footer>
+  <div id="status" role="status"></div>
+  <div id="unsupported" hidden>当前浏览器无法启动 WebGL。请启用硬件加速后重新打开。</div>
+</main>
+<script src="world.js" defer></script>
+</body>
+</html>

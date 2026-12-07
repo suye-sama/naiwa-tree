@@ -28,7 +28,11 @@ function start() {
   const renderer=new T.WebGLRenderer({alpha:true,antialias:true,powerPreference:'high-performance'});
   renderer.setPixelRatio(Math.min(devicePixelRatio,1.65));
   renderer.toneMapping=T.ACESFilmicToneMapping;
-  renderer.toneMappingExposure=1.35;
+  renderer.toneMappingExposure=1.16;
+  renderer.shadowMap.enabled=true;
+  renderer.shadowMap.type=T.PCFShadowMap;
+  renderer.shadowMap.autoUpdate=false;
+  renderer.shadowMap.needsUpdate=true;
   renderer.domElement.tabIndex=0;
   renderer.domElement.setAttribute('aria-label','圣诞树场景。方向键旋转，减号和加号缩放，回车依次查看奶蛙。');
   world.append(renderer.domElement);
@@ -47,11 +51,21 @@ function start() {
   orbit.update();
   orbit.saveState();
 
-  scene.add(new T.HemisphereLight(0xf2dcff,0x486b86,1.65));
-  const key=new T.DirectionalLight(0xffdbb3,2.5);
-  key.position.set(-4,8,6);scene.add(key);
-  const rim=new T.DirectionalLight(0xa8a0ff,2.45);
+  scene.add(new T.HemisphereLight(0xdeebff,0x8180a3,1.18));
+  const key=new T.DirectionalLight(0xffe3bc,2.75);
+  key.position.set(-5.6,12.4,7.2);
+  key.target.position.set(0,4.2,0);
+  key.castShadow=true;
+  key.shadow.mapSize.set(1024,1024);
+  Object.assign(key.shadow.camera,{left:-6.7,right:6.7,top:6.7,bottom:-6.7,near:.5,far:30});
+  key.shadow.radius=4.8;
+  key.shadow.normalBias=.018;
+  key.shadow.bias=-.000085;
+  scene.add(key,key.target);
+  const rim=new T.DirectionalLight(0xadc8ff,2.28);
   rim.position.set(4,7,-6);scene.add(rim);
+  const fill=new T.DirectionalLight(0xe2e9ff,.56);
+  fill.position.set(6,5,4);scene.add(fill);
 
   const glowCanvas=document.createElement('canvas');glowCanvas.width=64;glowCanvas.height=64;
   const ctx=glowCanvas.getContext('2d'), glow=ctx.createRadialGradient(32,32,0,32,32,32);
@@ -66,6 +80,7 @@ function start() {
   const mosaic=createMosaic(scene);
   const topper=starTopper();
   topper.position.set(0,9.53,0);
+  topper.castShadow=true;
   scene.add(topper);
   const topperGlow=halo(0xffab48,0,9.53,0,2.3,.74);
   const ribbons=new T.Group();
@@ -93,6 +108,7 @@ function start() {
   const base=new T.Mesh(new T.LatheGeometry([
     [0,-.50],[3.88,-.5],[4.36,-.44],[4.47,-.27],[4.46,-.12],[4.37,-.025],[4.23,.014],[0,.014]
   ].map(p=>new T.Vector2(...p)),88),matte(0xc2d0e8,.82));
+  base.receiveShadow=true;
   scene.add(base);
   const ground=new T.Mesh(new T.PlaneGeometry(43,43),new T.MeshBasicMaterial({ color:0x8f92bf, map:texture, transparent:true, opacity:.24, depthWrite:false, fog:false }));
   ground.rotation.x=-Math.PI/2;ground.position.y=-.51;scene.add(ground);
@@ -148,6 +164,7 @@ function start() {
     return [Math.cos(a)*radius,.4+r()*8.8,Math.sin(a)*radius];
   },new T.PointsMaterial({color:glintColor,map:texture,size:.24,opacity:.77,transparent:true,fog:false,depthWrite:false,blending:T.AdditiveBlending}));
   let selected=null, gifOpen=false, last=0, notifyTimer, current='tree', morph=null;
+  let lastShadow=0;
   function notify(text){
     get('status').textContent=text;
     clearTimeout(notifyTimer);
@@ -165,6 +182,7 @@ function start() {
     if(reduced){
       mosaic.entries.forEach((tile,i)=>{tile.position.copy(slots[i].position);tile.rotation.copy(slots[i].rotation)});
       mosaic.draw(0,true);
+      renderer.shadowMap.needsUpdate=true;
       notify('已排成'+formationNames[name]);
     }else{
       const starts=mosaic.entries.map(tile=>({position:tile.position.clone(),rotation:tile.rotation.clone()}));
@@ -191,6 +209,7 @@ function start() {
     });
     if(elapsed>=1.48){
       morph=null;
+      renderer.shadowMap.needsUpdate=true;
       notify('已排成'+formationNames[current]);
     }
   }
@@ -297,6 +316,10 @@ function start() {
     topper.scale.setScalar(topperSize);
     topperGlow.material.opacity=topperSize*.74;
     if(!reduced)topper.rotation.y=.33*Math.sin(t*.0013);
+    if(morph&&t-lastShadow>90){
+      renderer.shadowMap.needsUpdate=true;
+      lastShadow=t;
+    }
 
     renderer.render(scene,camera);
   });

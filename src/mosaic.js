@@ -15,6 +15,7 @@ import tongue from '../dist/assets/tongue.webp';
 import thought from '../dist/assets/thought.webp';
 import { random } from './models.js';
 import { characterGeometry } from './characters.js';
+import { makeCharacterMaterial } from './character-material.js';
 
 // Local poster frames and animations from https://naiwahub.com/zh/memes?format=animated
 export const memes = [
@@ -102,9 +103,7 @@ export const pieceCount = tree.length;
 
 export function createMosaic(parent){
   const randomize=random(3675);
-  const material=new T.MeshStandardMaterial({
-    vertexColors:true,roughness:.44,metalness:.035,fog:false,emissive:0x1e1723,emissiveIntensity:.14
-  });
+  const material=makeCharacterMaterial();
   const entries = formations.tree.map((spot,i)=>{
     const index=(i*9+Math.floor(randomize()*memes.length))%memes.length;
     const memeIndex=i===pieceCount-1?0:index;
@@ -118,6 +117,8 @@ export function createMosaic(parent){
   const batches=memes.map((m,memeIndex)=>{
     const items=entries.filter(item=>item.memeIndex===memeIndex);
     const mesh=new T.InstancedMesh(characterGeometry(m.key),material,items.length);
+    mesh.castShadow=true;
+    mesh.receiveShadow=true;
     mesh.instanceMatrix.setUsage(T.DynamicDrawUsage);
     mesh.frustumCulled=false;
     // Raycasting uses this sphere even as instances travel between layouts.

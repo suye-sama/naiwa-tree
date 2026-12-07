@@ -1,8 +1,10 @@
 import * as T from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { surfaceFinish } from './character-material.js';
+import { random } from './models.js';
 
-const round = new T.SphereGeometry(1, 14, 10);
-const fine = new T.SphereGeometry(1, 10, 7);
+const round = new T.SphereGeometry(1, 22, 15);
+const fine = new T.SphereGeometry(1, 14, 9);
 const cap = new T.ConeGeometry(1, 1, 16);
 const halo = new T.TorusGeometry(1, .10, 7, 24);
 const crystal = new T.OctahedronGeometry(1);
@@ -35,7 +37,8 @@ const gold = 0xfbd087;
 export function characterGeometry(key) {
   const parts=[];
   const skin=key==='pink'?0xf095b5:key==='purple'?0xf8c256:key==='sleepy'?0xffd77a:0xf9cc58;
-  const profile=profiles[profileFor[key]||'frog'];
+  const silhouetteCurve=new T.SplineCurve((profiles[profileFor[key]||'frog']).map(([r,y])=>new T.Vector2(r,y)));
+  const profile=silhouetteCurve.getPoints(36).map(({x,y})=>[Math.max(0,x),y]).sort((a,b)=>a[1]-b[1]);
   const lean=foreheadLean[key]||0;
   const depth=.866;
   const centerAt=y=>lean*T.MathUtils.smoothstep(y,-.24,.57);
@@ -50,13 +53,19 @@ export function characterGeometry(key) {
     return [centerAt(y)+(r+offset)*Math.sin(angle),y,(depth*r+offset)*Math.cos(angle)];
   }
 
-  function add(shape,color,position,scale,rotation = new T.Quaternion()) {
+  function add(shape,color,position,scale,rotation = new T.Quaternion(),vertexTint) {
     const g=shape.clone().applyMatrix4(new T.Matrix4().compose(
       new T.Vector3(...position),rotation,new T.Vector3(...scale)
     ));
     const tint=new T.Color(color);
     const colors=new Float32Array(g.attributes.position.count*3);
-    for(let i=0;i<colors.length;i+=3){colors[i]=tint.r;colors[i+1]=tint.g;colors[i+2]=tint.b}
+    for(let i=0;i<g.attributes.position.count;i++){
+      const c=vertexTint?vertexTint(i):tint;
+      c.toArray(colors,i*3);
+    }
+    g.setAttribute('surfaceNap',new T.BufferAttribute(
+      new Float32Array(g.attributes.position.count).fill(surfaceFinish(color)),1
+    ));
     g.setAttribute('color',new T.BufferAttribute(colors,3));
     parts.push(g);
   }
@@ -110,14 +119,66 @@ export function characterGeometry(key) {
     add(geo,color,[0,0,0],[1,1,1]);geo.dispose();
   }
 
-  const silhouette=new T.LatheGeometry(profile.map(([r,y])=>new T.Vector2(r,y)),38);
+  const silhouette=new T.LatheGeometry(profile.map(([r,y])=>new T.Vector2(r,y)),48);
   const vertices=silhouette.attributes.position;
+  const baseTint=new T.Color(skin);
+  const bellyTint=new T.Color(key==='pink'?0xfac1ca:cream);
+  const blend=new T.Color();
   for(let i=0;i<vertices.count;i++){
     vertices.setXYZ(i,vertices.getX(i)+centerAt(vertices.getY(i)),vertices.getY(i),vertices.getZ(i)*depth);
   }
   silhouette.computeVertexNormals();
-  add(silhouette,skin,[0,0,0],[1,1,1]);silhouette.dispose();
-  patch(key==='pink'?0xfbc9d4:cream,0,-.184,1.02,.296,.004);
+  function fabricTint(theta,y){
+    const fabricEdge=Math.hypot(theta/1.15,(y+.174)/.33);
+    const patchCoverage=1-T.MathUtils.smoothstep(fabricEdge,.81,1.04);
+    const crease=1-.15*(1-T.MathUtils.smoothstep(y,-.545,-.31));
+    return blend.copy(baseTint).lerp(bellyTint,patchCoverage).multiplyScalar(crease);
+  }
+  function bodyTint(i){
+    const y=vertices.getY(i);
+    return fabricTint(Math.atan2(vertices.getX(i)-centerAt(y),vertices.getZ(i)/depth),y);
+  }
+  add(silhouette,skin,[0,0,0],[1,1,1],new T.Quaternion(),bodyTint);
+  silhouette.dispose();
+
+  // Fine tapered strands follow the surface and break up the silhouette in close views.
+  const rng=random(57463+key.charCodeAt(0));
+  const hairPositions=[],hairNormals=[],hairUvs=[],hairColors=[],hairIndices=[];
+  for(let i=0;i<320;i++){
+    const angle=(rng()-.5)*Math.PI*2;
+    const y=T.MathUtils.lerp(profile[0][1]+.065,profile.at(-1)[1]-.042,rng());
+    if(y>.17&&Math.abs(angle)<1.31)continue;
+    const normal=new T.Vector3(Math.sin(angle)*depth,
+      (radiusAt(y-.003)-radiusAt(y+.003))/.006,Math.cos(angle)).normalize();
+    const tangent=new T.Vector3(Math.cos(angle),0,-Math.sin(angle));
+    const bitangent=normal.clone().cross(tangent).normalize();
+    const root=new T.Vector3(...onSurface(angle,y,-.0025));
+    const tip=root.clone().addScaledVector(normal,.009+rng()*.010)
+      .addScaledVector(bitangent,-.007+rng()*.006)
+      .addScaledVector(tangent,(rng()-.5)*.011);
+    const color=fabricTint(angle,y).clone().multiplyScalar(.89+rng()*.28);
+    for(const axis of [tangent,bitangent]){
+      const offset=.0008+rng()*.00075;
+      const start=hairPositions.length/3;
+      const left=root.clone().addScaledVector(axis,-offset);
+      const right=root.clone().addScaledVector(axis,offset);
+      for(const point of [left,right,tip]){
+        hairPositions.push(...point);
+        hairNormals.push(...normal);
+        hairColors.push(...color);
+        hairUvs.push(0,0);
+      }
+      hairIndices.push(start,start+1,start+2,start,start+2,start+1);
+    }
+  }
+  const hairs=new T.BufferGeometry();
+  hairs.setAttribute('position',new T.Float32BufferAttribute(hairPositions,3));
+  hairs.setAttribute('normal',new T.Float32BufferAttribute(hairNormals,3));
+  hairs.setAttribute('uv',new T.Float32BufferAttribute(hairUvs,2));
+  hairs.setAttribute('color',new T.Float32BufferAttribute(hairColors,3));
+  hairs.setAttribute('surfaceNap',new T.Float32BufferAttribute(new Float32Array(hairPositions.length/3).fill(1),1));
+  hairs.setIndex(hairIndices);
+  parts.push(hairs);
 
   const [eyeY,eyeSeparation,eyeWidth,eyeHeight]=facialFeatures[key];
   for(const side of [-1,1]){
@@ -129,7 +190,7 @@ export function characterGeometry(key) {
     }else{
       patch(key==='purple'?0x48a556:iris,angle,y,eyeWidth,eyeHeight,.007,.008);
       patch(pupil,angle-side*.023,y-.003,eyeWidth*.70,eyeHeight*.76,.017,.012);
-      patch(0xfbf2c8,angle-.068,y+eyeHeight*.29,.042,.013,.029);
+      patch(0xfbf2c8,angle-.067,y+eyeHeight*.32,.031,.009,.030);
     }
     if(!['sleepy','pink','dance','skirt','shades'].includes(key)){
       ball(skin,side*.157,-.516,.084,.085,.046,.091,side*.10);

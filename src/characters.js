@@ -8,11 +8,24 @@ const halo = new T.TorusGeometry(1, .10, 7, 24);
 const crystal = new T.OctahedronGeometry(1);
 const zAxis = new T.Vector3(0, 0, 1);
 const yAxis = new T.Vector3(0, 1, 0);
-const bodyProfile = [
-  [0,-.54],[.14,-.53],[.26,-.50],[.36,-.43],[.42,-.32],[.445,-.19],
-  [.438,-.07],[.395,.03],[.333,.14],[.316,.28],[.296,.41],[.252,.51],[.17,.565],[.08,.584],[0,.594]
-];
-const body = new T.LatheGeometry(bodyProfile.map(([r,y])=>new T.Vector2(r,y)),24);
+// Silhouettes follow the Naiwa Hub frames for the regular frog, the lankier
+// costumed poses and the egg-shaped sleeping character.
+const profiles = {
+  frog:[[0,-.55],[.14,-.54],[.27,-.52],[.37,-.46],[.438,-.35],[.457,-.225],[.447,-.094],[.414,.028],[.352,.13],[.300,.238],[.281,.365],[.269,.450],[.227,.526],[.158,.566],[.079,.586],[0,.59]],
+  tall:[[0,-.49],[.15,-.488],[.285,-.465],[.357,-.40],[.406,-.299],[.418,-.165],[.405,-.052],[.375,.064],[.306,.17],[.250,.281],[.233,.396],[.217,.487],[.181,.552],[.113,.586],[0,.607]],
+  egg:[[0,-.55],[.145,-.541],[.275,-.52],[.351,-.456],[.413,-.366],[.453,-.231],[.457,-.097],[.423,.051],[.367,.197],[.296,.33],[.222,.432],[.13,.483],[0,.51]]
+};
+const profileFor = {
+  pink:'tall',shades:'tall',dance:'tall',skirt:'tall',angel:'tall',sleepy:'egg'
+};
+const foreheadLean = { shy:-.10,huh:.18,thought:-.10,pink:-.084,angel:-.06,dance:-.063 };
+const facialFeatures = {
+  shy:[.384,.84,.28,.083],laugh:[.354,1.02,.33,.098],cheer:[.395,.83,.28,.073],
+  wave:[.407,.74,.28,.071],angel:[.405,.91,.277,.073],dance:[.416,.82,.29,.070],
+  pink:[.408,.92,.31,.078],shades:[.372,.78,.37,.066],purple:[.366,.85,.285,.094],
+  huh:[.345,.96,.325,.080],sleepy:[.234,.58,.24,.067],skirt:[.412,.81,.29,.065],
+  tongue:[.379,.84,.28,.073],thought:[.392,.87,.29,.073]
+};
 const cream = 0xffeabb;
 const pupil = 0x130f14;
 const iris = 0x718253;
@@ -22,7 +35,20 @@ const gold = 0xfbd087;
 export function characterGeometry(key) {
   const parts=[];
   const skin=key==='pink'?0xf095b5:key==='purple'?0xf8c256:key==='sleepy'?0xffd77a:0xf9cc58;
-  const cheeks=key==='pink'?0xec6181:0xf0a449;
+  const profile=profiles[profileFor[key]||'frog'];
+  const lean=foreheadLean[key]||0;
+  const depth=.866;
+  const centerAt=y=>lean*T.MathUtils.smoothstep(y,-.24,.57);
+  function radiusAt(y){
+    const i=profile.findIndex(([,height])=>y<=height);
+    if(i<1)return 0;
+    const [[r0,y0],[r1,y1]]=profile.slice(i-1,i+1);
+    return T.MathUtils.lerp(r0,r1,(y-y0)/(y1-y0));
+  }
+  function onSurface(angle,y,offset=.008){
+    const r=radiusAt(y);
+    return [centerAt(y)+(r+offset)*Math.sin(angle),y,(depth*r+offset)*Math.cos(angle)];
+  }
 
   function add(shape,color,position,scale,rotation = new T.Quaternion()) {
     const g=shape.clone().applyMatrix4(new T.Matrix4().compose(
@@ -55,52 +81,95 @@ export function characterGeometry(key) {
     ball(color,.174,.024,.336,.091,.073,.065);
   }
 
-  add(body,skin,[0,0,0],[1,1,.815]);
-  ball(cream,0,-.197,.226,.336,.298,.151);
-  for (const side of [-1,1]) {
-    const x=side*.218;
-    const eyeY=key==='huh'&&side===1?.32:.374;
-    ball(skin,x,eyeY,.155,.137,.149,.13);
-    if(key==='shades'){
-      ball(0x231d2d,x,eyeY,.272,.121,.077,.037,side*.105);
-      ball(0x637289,x-.022,eyeY+.023,.303,.041,.013,.006,.48,fine);
-    }else if(key==='sleepy'){
-      line(mouth,[[x-.079,eyeY-.006,.277],[x,eyeY-.033,.293],[x+.079,eyeY-.006,.277]],.012);
-    }else{
-      ball(iris,x,eyeY,.255,.102,.107,.052);
-      ball(pupil,x+side*.008,eyeY+.006,.289,.077,.085,.031);
-      ball(0xfff9e4,x-.021,eyeY+.04,.312,.021,.022,.007,0,fine);
-      ball(0xf3bb89,x+.031,eyeY-.024,.316,.008,.008,.004,0,fine);
+  function patch(color, angle,y,width,height, offset=.01, convexity=0, tilt=0){
+    const positions=[];
+    const uv=[];
+    const indices=[];
+    const steps=width>.6?30:18,rings=width>.6?6:3;
+    function sample(u,v,t){
+      const a=u*Math.cos(tilt)-v*Math.sin(tilt);
+      const b=u*Math.sin(tilt)+v*Math.cos(tilt);
+      positions.push(...onSurface(angle+a*width,y+b*height,offset+convexity*(1-t*t)));
+      uv.push((u+1)/2,(v+1)/2);
     }
-    ball(cheeks,side*.239,.194,.235,.08,.033,.034,side*.31,fine);
-    ball(skin,side*.213,-.483,.108,.154,.08,.185,side*.10);
+    sample(0,0,0);
+    for(let ring=1;ring<=rings;ring++){
+      for(let i=0;i<steps;i++){
+        const a=Math.PI*2*i/steps,t=ring/rings;
+        sample(t*Math.cos(a),t*Math.sin(a),t);
+        const point=1+(ring-1)*steps+i;
+        const next=1+(ring-1)*steps+(i+1)%steps;
+        if(ring===1)indices.push(0,point,next);
+        else indices.push(point-steps,point,next,next, next-steps,point-steps);
+      }
+    }
+    const geo=new T.BufferGeometry();
+    geo.setAttribute('position',new T.Float32BufferAttribute(positions,3));
+    geo.setAttribute('uv',new T.Float32BufferAttribute(uv,2));
+    geo.setIndex(indices);geo.computeVertexNormals();
+    add(geo,color,[0,0,0],[1,1,1]);geo.dispose();
   }
-  if(key==='shades')line(0x292435,[[-.14,.384,.293],[0,.413,.302],[.14,.384,.293]],.019);
 
-  if(['laugh','pink','tongue'].includes(key)){
-    ball(mouth,0,.191,.274,key==='pink'?.133:.121,key==='tongue'?.051:.092,.039);
-    ball(0xf27e79,0,key==='tongue'?.128:.155,.309,.076,key==='tongue'?.061:.033,key==='tongue'?.058:.018);
+  const silhouette=new T.LatheGeometry(profile.map(([r,y])=>new T.Vector2(r,y)),38);
+  const vertices=silhouette.attributes.position;
+  for(let i=0;i<vertices.count;i++){
+    vertices.setXYZ(i,vertices.getX(i)+centerAt(vertices.getY(i)),vertices.getY(i),vertices.getZ(i)*depth);
+  }
+  silhouette.computeVertexNormals();
+  add(silhouette,skin,[0,0,0],[1,1,1]);silhouette.dispose();
+  patch(key==='pink'?0xfbc9d4:cream,0,-.184,1.02,.296,.004);
+
+  const [eyeY,eyeSeparation,eyeWidth,eyeHeight]=facialFeatures[key];
+  for(const side of [-1,1]){
+    const angle=side*eyeSeparation;
+    const y=eyeY+(key==='huh'?-.058*side:key==='shy'?-.026*side:0);
+    if(key==='shades'){
+      patch(0x231d2d,angle,y,.47,.056,.013,.009,side*.07);
+      patch(0x61738a,angle-.10,y+.012,.12,.007,.028);
+    }else{
+      patch(key==='purple'?0x48a556:iris,angle,y,eyeWidth,eyeHeight,.007,.008);
+      patch(pupil,angle-side*.023,y-.003,eyeWidth*.70,eyeHeight*.76,.017,.012);
+      patch(0xfbf2c8,angle-.068,y+eyeHeight*.29,.042,.013,.029);
+    }
+    if(!['sleepy','pink','dance','skirt','shades'].includes(key)){
+      ball(skin,side*.157,-.516,.084,.085,.046,.091,side*.10);
+    }
+  }
+  const mouthY=key==='sleepy'?.127:.216;
+  if(key==='shades'){
+    line(0x292435,[-.52,-.29,0,.29,.52].map(a=>onSurface(a,eyeY+.014,.019)),.014);
+  }
+  if(key==='pink'||key==='tongue'||key==='purple'||key==='dance'){
+    patch(mouth,0,mouthY, key==='pink'?.41:.31,key==='pink'?.06:.034,.01,.003,-.15);
+    if(key==='pink'||key==='tongue')patch(0xef8a93,.028,mouthY-.026,.17,.022,.017,.006);
+    if(key==='tongue')ball(0xf08089,.036,mouthY-.035,radiusAt(mouthY)*depth+.049,.047,.021,.059,.14);
   }else{
-    line(mouth,[[-.102,.223,.267],[-.056,.204,.286],[.009,.199,.29],[.064,.206,.285],[.107, key==='huh'?.196:.225,.267]],.011);
+    const arc=key==='laugh'?-.037:key==='cheer'||key==='angel'||key==='huh'?-.005:.027;
+    line(mouth,[-.38,-.19,0,.19,.38].map(a=>onSurface(a,mouthY+arc*(a/.38)**2-(key==='huh'?.062*a:0),.011)),.0083);
   }
 
   const arms = {
-    shy:[[.333,.176,.296],[.33,.161,.307]],
-    cheer:[[.38,.104,.214],[.417,-.193,.102]],
-    wave:[[.53,.125,.134],[.48,.024,.203]],
-    dance:[[.50,.429,.066],[.42,-.146,.195]],
-    angel:[[.061,.078,.418],[.061,.078,.418]],
-    thought:[[.043,.187,.317],[.415,-.19,.154]],
+    shy:[[.26,.273,.183],[.28,.248,.211]],
+    cheer:[[.373,.14,.313],[.418,-.218,.091]],
+    wave:[[.399,-.193,.146],[.409,-.220,.133]],
+    dance:[[.221,.494,.205],[.342,-.246,.22]],
+    angel:[[.044,.168,.366],[.053,.168,.365]],
+    thought:[[.03,.208,.299],[.288,-.24,.315]],
     purple:[[.47,.26,.112],[.495,.21,.102]],
-    skirt:[[.53,.06,.115],[.51,.117,.12]]
+    skirt:[[.45,-.112,.171],[.50,.419,.10]],
+    sleepy:[[.26,-.17,.35],[.26,-.16,.35]]
   };
   const ends=arms[key]||[[.388,-.154,.188],[.388,-.154,.188]];
   for (const [i,side] of [-1,1].entries()) {
     const p=ends[i], hand=[p[0]*side,p[1],p[2]];
-    const elbow=[side*.422,Math.min(.015,p[1]-.06),.078];
+    const lifted=(key==='dance'&&side===-1)||(key==='skirt'&&side===1)||key==='purple';
+    const elbow=[side*(lifted?.45:.409),lifted?(p[1]-.12):Math.min(.015,p[1]-.06),lifted?.15:.106];
     limb(skin,[side*.306,.057,.04],elbow,.086);
     limb(skin,elbow,hand,.077);
-    ball(skin,...hand,.082,.081,.067,side*.17,fine);
+    const darkHand=(key==='cheer'||key==='thought')&&side===-1||key==='dance'||key==='angel'||key==='skirt'||key==='purple';
+    const glove=key==='skirt'||key==='purple'?0x37323b:0x776a42;
+    ball(darkHand?glove:skin,...hand,.074,.081,.057,side*.14,fine);
+    if(key==='shy')ball(skin,hand[0]-side*.014,hand[1]-.063,hand[2]-.017,.060,.112,.06,side*.21,fine);
     if(key==='pink'){
       limb(0x7ec6ef,[side*.226,.272,.286],[side*.222,.143,.294],.027,.018);
       ball(0xa7e8fb,side*.225,.132,.305,.032,.043,.019,side*.12,fine);
@@ -108,7 +177,8 @@ export function characterGeometry(key) {
   }
 
   if(key==='cheer'){
-    limb(skin,[-.388,.113,.228],[-.409,.255,.228],.04,.034);
+    limb(0x776a42,[-.389,.164,.33],[-.402,.277,.33],.037,.034);
+    for(let finger=0;finger<3;finger++)ball(0x80744a,-.362,.112+finger*.037,.362,.067,.021,.022,.10,fine);
   }
   if(key==='angel'){
     for(const side of [-1,1]){
@@ -117,18 +187,25 @@ export function characterGeometry(key) {
     add(halo,gold,[0,.697,.003],[.18,.18,.18],new T.Quaternion().setFromAxisAngle(new T.Vector3(1,0,0),Math.PI/2-.16));
   }
   if(key==='sleepy'){
-    add(cap,0x92a1ea,[-.071,.625,-.013],[.238,.322,.205],new T.Quaternion().setFromAxisAngle(zAxis,.37));
-    ball(0xffefd2,-.1,.492,.003,.247,.054,.203,.10);
-    ball(0xffefd2,-.128,.785,-.014,.054,.055,.052);
-    ball(0xfff1de,.211,-.212,.335,.175,.129,.093,.23);
+    const bend=new T.Quaternion().setFromAxisAngle(zAxis,.83);
+    add(cap,0xf5cf6f,[-.066,.519,-.022],[.235,.349,.204],bend);
+    ball(0xffefd2,-.057,.398,.017,.281,.052,.204,.22);
+    ball(0xffefd2,-.215,.636,-.023,.056,.055,.055);
+    ball(0xfff0dd,0,-.182,.366,.205,.197,.10,-.05);
+    for(const x of [-.125,.125]){
+      ball(0xffead9,x,-.028,.364,.077,.066,.081);
+      ball(0xffead9,x,-.334,.364,.077,.066,.081);
+    }
   }
-  if(key==='shy'||key==='cheer'){
-    add(cap,0xc4385d,[.03,.59,-.083],[.211,.323,.17],new T.Quaternion().setFromAxisAngle(zAxis,.46));
-    ball(0xffeed9,.067,.466,-.072,.213,.044,.174,.20);
-    ball(0xffeed9,-.037,.747,-.081,.051,.053,.051);
+  if(['pink','dance','skirt','shades'].includes(key)){
+    for(const side of [-1,1]){
+      const step=key==='dance'?.082*side:key==='shades'?.055*side:0;
+      limb(skin,[side*.159,-.394,.036],[side*.152,-.654+step,.049],.089,.102);
+      ball(skin,side*.152,-.65+step,.093,.09,.053,.117);
+    }
   }
   if(key==='purple'||key==='skirt'){
-    const jewel=key==='purple'?0x9a65cf:0x6e78a0;
+    const jewel=key==='purple'?0x9a65cf:0x383746;
     const skirt=new T.CylinderGeometry(.326,.439,.242,20,1,true);
     add(skirt,jewel,[0,-.216,0],[1,1,.88]);skirt.dispose();
     if(key==='purple'){
@@ -142,8 +219,6 @@ export function characterGeometry(key) {
       ball(0xb74472,0,.016,.39,.031,.036,.028);
     }
   }
-  if(key==='wave')scarf(0x55a995);
-  if(key==='dance')scarf(0xd5729c);
 
   const needsUniform=parts.some(g=>!g.index);
   const uniform=needsUniform?parts.map(g=>g.index?g.toNonIndexed():g):parts;

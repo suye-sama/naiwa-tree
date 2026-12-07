@@ -103,10 +103,11 @@ export const pieceCount = tree.length;
 export function createMosaic(parent){
   const randomize=random(3675);
   const material=new T.MeshStandardMaterial({
-    vertexColors:true,roughness:.44,metalness:.035,emissive:0x1e1723,emissiveIntensity:.14
+    vertexColors:true,roughness:.44,metalness:.035,fog:false,emissive:0x1e1723,emissiveIntensity:.14
   });
   const entries = formations.tree.map((spot,i)=>{
-    const memeIndex=(i*9+Math.floor(randomize()*memes.length))%memes.length;
+    const index=(i*9+Math.floor(randomize()*memes.length))%memes.length;
+    const memeIndex=i===pieceCount-1?0:index;
     return {
       memeIndex, position:spot.position.clone(), rotation:spot.rotation.clone(),
       scale:.77+randomize()*.17, delay:randomize()*.22, tapped:-2000,

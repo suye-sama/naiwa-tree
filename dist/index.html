@@ -10,7 +10,7 @@
 </head>
 <body>
 <main>
-  <div id="world" aria-label="可旋转的 3D 奶蛙圣诞树"></div>
+  <div id="world" aria-label="可旋转、重组的 3D 奶蛙表情"></div>
   <div class="veil" aria-hidden="true"></div>
   <header class="top">
     <a class="brand" href="./"><span class="brand-icon" aria-hidden="true">✦</span><span>奶蛙圣诞夜</span></a>
@@ -19,13 +19,20 @@
   <section class="intro">
     <p class="eyebrow"><span></span> NAIWA CHRISTMAS</p>
     <h1>奶蛙<br>圣诞树<span> ✦</span></h1>
-    <p class="blurb">点一下枝头的奶蛙，<br>看看它会给你什么圣诞反应。</p>
-    <button class="light-button" type="button" id="lights" aria-pressed="true"><i data-icon="spark"></i><span>熄灭彩灯</span></button>
+    <p class="blurb">散开、飞舞，再拼成一个新形状。</p>
+    <nav class="formations" aria-label="切换立体造型">
+      <button type="button" data-formation="tree" aria-pressed="true"><i data-icon="pine"></i>圣诞树</button>
+      <button type="button" data-formation="heart" aria-pressed="false"><i data-icon="heart"></i>爱心</button>
+      <button type="button" data-formation="star" aria-pressed="false"><i data-icon="star"></i>星星</button>
+    </nav>
+    <div class="mosaic-actions">
+      <button id="scatter" type="button"><i data-icon="shuffle"></i>散开重组</button>
+      <span id="total"></span>
+    </div>
   </section>
   <section id="reaction" class="reaction" hidden aria-labelledby="frog-name">
     <button class="close tool" id="close" type="button" aria-label="关闭"><i data-icon="close"></i></button>
-    <p class="eyebrow">树上的奶蛙</p><h2 id="frog-name"></h2>
-    <p id="frog-line"></p>
+    <p class="eyebrow">奶蛙表情</p><h2 id="frog-name"></h2>
     <button id="gif-button" type="button" class="quiet" aria-expanded="false">看原版动图</button>
     <img id="gif" hidden alt="">
   </section>

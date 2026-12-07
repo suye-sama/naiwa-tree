@@ -1,13 +1,16 @@
 import * as T from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
-import { random, matte, gold, ellipsoid, makePine, makeStar, pineRadius, gift } from './models.js';
-import { makePhotoFrog } from './photo-frogs.js';
+import { random, matte, ellipsoid, gift } from './models.js';
+import { createMosaic, formations, formationNames, memes, pieceCount } from './mosaic.js';
 
 const get = id => document.getElementById(id);
 const world = get('world');
 const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const icons = {
-  spark:'M12 2l2.6 7.4L22 12l-7.4 2.6L12 22l-2.6-7.4L2 12l7.4-2.6z',
+  pine:'M12 2l5 7h-3l5 6h-4l5 5H4l5-5H5l5-6H7z M12 20v2',
+  heart:'M12 20S3 15 3 8.9C3 4.7 8.3 3 12 7c3.7-4 9-2.3 9 1.9C21 15 12 20 12 20Z',
+  star:'m12 2 3 6 7 1-5 5 1.2 7L12 18l-6.2 3L7 14 2 9l7-1z',
+  shuffle:'M3 5h2c5 0 9 14 14 14h2m-3-3 3 3-3 3M3 19h2c5 0 9-14 14-14h2m-3-3 3 3-3 3',
   snow:'M12 2v20M3.3 7l17.4 10M3.3 17L20.7 7M9 4l3 3 3-3M9 20l3-3 3 3M4 10l4-1-1-4M17 19l-1-4 4-1M4 14l4 1-1 4M17 5l-1 4 4 1',
   orbit:'M20 10a8 8 0 1 1-3-4M20 4v6h-6M12 8v4l3 2',
   reset:'M4 10a8 8 0 1 1 1 7M4 4v6h6',
@@ -60,13 +63,10 @@ function start() {
     const sprite=new T.Sprite(new T.SpriteMaterial({color,map:texture,transparent:true,opacity,blending:T.AdditiveBlending,depthWrite:false,fog:false}));
     sprite.position.set(x,y,z);sprite.scale.setScalar(size);parent.add(sprite);return sprite;
   }
-  const tree=makePine();
-  scene.add(tree);
+  const mosaic=createMosaic(scene);
   const moonGlow=halo(0x818aff,-9,9,-15,15,.32);
   moonGlow.material.depthTest=false;moonGlow.renderOrder=-2;
-  const star=makeStar();
-  star.position.set(0,9.53,0);tree.add(star);
-  const starGlow=halo(0xffad59,0,9.53,0,3.10,.82,tree);
+  halo(0xe788e8,8,4,-11,13,.20).renderOrder=-1;
   const r=random(7234928);
 
   const base=new T.Mesh(new T.LatheGeometry([
@@ -121,65 +121,60 @@ function start() {
   const snowPositions=snow.geometry.attributes.position;snow.frustumCulled=false;
   const speed=Array.from({length:snowPositions.count},()=>.25+r()*.70);
 
-  const lightColors=[0xffa42f,0xf24279,0xffcf56,0x4af5d9,0xb884ff];
-  const wireMat=matte(0xbb9160,.38,.62);
-  const baubleMat=[matte(0xdb9753,.22,.64),matte(0xaf3757,.24,.36),matte(0x5da58e,.24,.49)];
-  const bulbs=[],bright=[];
-  const spiral=[];
-  for(let i=0;i<=304;i++){
-    const t=i/304,y=.88+t*7.20, a=.45+t*31.42,rad=pineRadius(y)*(.97+.05*Math.sin(2*a))+.035;
-    const v=new T.Vector3(Math.cos(a)*rad,y,Math.sin(a)*rad);
-    spiral.push(v);
-    if(i%3!==0)continue;
-    const color=lightColors[Math.floor(r()*lightColors.length)];
-    const material=new T.MeshStandardMaterial({color,emissive:color,emissiveIntensity:1.4,roughness:.26});
-    const bulb=ellipsoid(tree,material,v.x,v.y-.047,v.z,.042,.053,.042);
-    const aura=halo(color,v.x,v.y-.047,v.z,.64,.85,tree);
-    bulbs.push(bulb);bright.push(aura);
-    if(i%12===3 && y<7.9){
-      const size=.085+r()*.079;
-      ellipsoid(tree,baubleMat[(i/3)%3],v.x*1.045,y-.24,v.z*1.045,size,size,size);
-      ellipsoid(tree,gold,v.x*1.045,y-.23+size,v.z*1.045,size*.37,.027,size*.34);
+  const glintColor=new T.Color(0xffdc9a);
+  const glitter=points(64,()=>{
+    const a=r()*Math.PI*2,radius=3.5+r()*2.3;
+    return [Math.cos(a)*radius,.4+r()*8.8,Math.sin(a)*radius];
+  },new T.PointsMaterial({color:glintColor,map:texture,size:.24,opacity:.77,transparent:true,fog:false,depthWrite:false,blending:T.AdditiveBlending}));
+  let selected=null, gifOpen=false, last=0, notifyTimer, current='tree', morph=null;
+  function notify(text){
+    get('status').textContent=text;
+    clearTimeout(notifyTimer);
+    notifyTimer=setTimeout(()=>get('status').textContent='',1850);
+  }
+  const formationButtons=[...document.querySelectorAll('[data-formation]')];
+  get('total').textContent=memes.length+' 款表情 · '+pieceCount+' 块挂件';
+
+  function form(name, replay=false){
+    if(name===current&&!replay)return;
+    current=name;
+    hideReaction();
+    formationButtons.forEach(button=>button.setAttribute('aria-pressed',String(button.dataset.formation===name)));
+    const slots=formations[name];
+    if(reduced){
+      mosaic.entries.forEach((tile,i)=>{tile.position.copy(slots[i].position);tile.rotation.copy(slots[i].rotation)});
+      mosaic.draw(0,true);
+      notify('已排成'+formationNames[name]);
+    }else{
+      const starts=mosaic.entries.map(tile=>({position:tile.position.clone(),rotation:tile.rotation.clone()}));
+      morph={at:performance.now(),starts,slots};
+    }
+    glintColor.set({tree:0xffdc9a,heart:0xf492c9,star:0x9ddcf5}[name]);
+    glitter.material.color.copy(glintColor);
+    playBell({tree:659,heart:784,star:988}[name]);
+  }
+
+  const roll=new T.Quaternion();
+  function animateForm(t){
+    if(!morph)return;
+    const elapsed=(t-morph.at)/1000;
+    mosaic.entries.forEach((tile,i)=>{
+      const p=T.MathUtils.clamp((elapsed-tile.delay)/1.25,0,1);
+      const smooth=p*p*(3-2*p);
+      const spread=Math.sin(p*Math.PI)**1.40;
+      const {position,rotation}=morph.slots[i];
+      const from=morph.starts[i];
+      tile.position.lerpVectors(from.position,position,smooth).addScaledVector(tile.burst,spread);
+      roll.setFromAxisAngle(tile.axis,smooth*Math.PI*2);
+      tile.rotation.slerpQuaternions(from.rotation,rotation,smooth).multiply(roll);
+    });
+    if(elapsed>=1.48){
+      morph=null;
+      notify('已排成'+formationNames[current]);
     }
   }
-  const wire=new T.Mesh(new T.TubeGeometry(new T.CatmullRomCurve3(spiral),250,.009,5),wireMat);
-  tree.add(wire);
-
-  const frogs=[
-    {key:'angel',name:'天使奶蛙',line:'把今天的好运，分你一半。',y:7.12,a:1.47,s:.94},
-    {key:'shy',name:'捧脸奶蛙',line:'被你发现啦。圣诞快乐！',y:5.89,a:2.09,s:1.09},
-    {key:'laugh',name:'大笑奶蛙',line:'哈哈哈，今晚要笑个够！',y:5.1,a:.88,s:1.12},
-    {key:'wave',name:'摇摆奶蛙',line:'嘘，跟着铃铛的节拍。',y:3.72,a:1.87,s:1.04},
-    {key:'cheer',name:'点赞奶蛙',line:'这棵圣诞树，给你一百分。',y:2.88,a:.53,s:1.12},
-    {key:'dance',name:'跳舞奶蛙',line:'一起来跳一支雪夜舞吧。',y:2.0,a:2.30,s:1.18},
-    {key:'shy',name:'捧脸奶蛙',line:'雪花落到我的圣诞帽上了。',y:3.05,a:3.60,s:1.13},
-    {key:'laugh',name:'大笑奶蛙',line:'轮到我在树后面讲笑话！',y:4.64,a:4.30,s:1.06},
-    {key:'dance',name:'跳舞奶蛙',line:'你转一圈，我也转一圈。',y:5.87,a:5.20,s:1.02},
-    {key:'cheer',name:'点赞奶蛙',line:'转到背面也有礼物哦。',y:2.05,a:5.35,s:1.16}
-  ];
-  frogs.forEach(f=>{
-    const model=makePhotoFrog(f.key),rad=pineRadius(f.y)*.99+.42;
-    model.position.set(Math.cos(f.a)*rad,f.y,Math.sin(f.a)*rad);
-    const outward=Math.atan2(Math.cos(f.a),Math.sin(f.a));
-    f.yaw=Math.sin(f.a)>0?outward*.59:outward;
-    model.rotation.y=f.yaw;
-    model.scale.setScalar(f.s);
-    tree.add(model);
-    model.traverse(child=>{child.userData.frog=f});
-    f.model=model;
-  });
-
-  let lit=true, selected=null, gifOpen=false, last=0, notifyTimer;
-  function notify(text){get('status').textContent=text;clearTimeout(notifyTimer);notifyTimer=setTimeout(()=>get('status').textContent='',1850)}
-  function toggleLights(){
-    lit=!lit;get('lights').setAttribute('aria-pressed',String(lit));
-    get('lights').querySelector('span').textContent=lit?'熄灭彩灯':'点亮圣诞树';
-    bulbs.forEach(b=>b.material.emissiveIntensity=lit?1.4:0);
-    bright.forEach(a=>a.visible=lit);
-    starGlow.visible=lit;star.material.emissiveIntensity=lit?1.08:.06;
-    playBell(lit?784:523);
-  }
-  get('lights').onclick=toggleLights;
+  formationButtons.forEach(button=>button.onclick=()=>form(button.dataset.formation));
+  get('scatter').onclick=()=>form(current,true);
   get('snow').onclick=event=>{snow.visible=!snow.visible;event.currentTarget.setAttribute('aria-pressed',String(snow.visible))};
   get('spin').onclick=event=>{orbit.autoRotate=!orbit.autoRotate;event.currentTarget.setAttribute('aria-pressed',String(orbit.autoRotate))};
   get('reset').onclick=()=>{orbit.autoRotate=false;get('spin').setAttribute('aria-pressed','false');orbit.reset();resize();notify('视角已恢复')};
@@ -189,8 +184,8 @@ function start() {
     selected=null;gifOpen=false;get('reaction').hidden=true;get('gif').hidden=true;get('gif').removeAttribute('src');
   }
   function reveal(f) {
-    selected=f;f.tapped=performance.now();gifOpen=false;
-    get('frog-name').textContent=f.name;get('frog-line').textContent=f.line;get('reaction').hidden=false;
+    selected=memes[f.memeIndex];f.tapped=performance.now();gifOpen=false;
+    get('frog-name').textContent=selected.name;get('reaction').hidden=false;
     get('gif').hidden=true;get('gif').removeAttribute('src');get('gif-button').textContent='看原版动图';
     get('gif-button').setAttribute('aria-expanded','false');
     playBell(880);
@@ -207,15 +202,13 @@ function start() {
   };
 
   const ray=new T.Raycaster(), ndc=new T.Vector2();
-  const interactables=[star,...frogs.map(f=>f.model)];
+  const interactables=mosaic.meshes;
   function pick(event){
     const bounds=renderer.domElement.getBoundingClientRect();
     ndc.set((event.clientX-bounds.left)/bounds.width*2-1,1-(event.clientY-bounds.top)/bounds.height*2);
     ray.setFromCamera(ndc,camera);
-    const hit=ray.intersectObjects(interactables,true)[0];
-    if(!hit)return null;
-    // The projection can hit an ornament on the far side through the needles.
-    return hit.object===star || hit.point.x*camera.position.x+hit.point.z*camera.position.z>-.5?hit.object:null;
+    const hit=ray.intersectObjects(interactables,false)[0];
+    return hit ? hit.object.userData.items[hit.instanceId] : null;
   }
   let down=null, keyboardFrog=-1;
   const canvas=renderer.domElement;
@@ -224,10 +217,14 @@ function start() {
   canvas.addEventListener('pointerup',e=>{
     if(!down||e.pointerId!==down.id||Math.hypot(down.x-e.clientX,down.y-e.clientY)>8){down=null;return}
     down=null;const item=pick(e);
-    if(item===star)toggleLights();
-    else if(item?.userData.frog)reveal(item.userData.frog);
+    if(item)reveal(item);
   });
-  canvas.addEventListener('pointermove',e=>{if(e.pointerType==='mouse')canvas.style.cursor=down?'grabbing':pick(e)?'pointer':'grab'});
+  let hoverTime=-Infinity;
+  canvas.addEventListener('pointermove',e=>{
+    if(e.pointerType!=='mouse'||e.timeStamp-hoverTime<55)return;
+    hoverTime=e.timeStamp;
+    canvas.style.cursor=down?'grabbing':pick(e)?'pointer':'grab';
+  });
   canvas.addEventListener('keydown',e=>{
     const movement={ArrowLeft:-.15,ArrowRight:.15};
     if(e.key in movement){
@@ -239,7 +236,7 @@ function start() {
       relative.setLength(T.MathUtils.clamp(relative.length()+(e.key==='-'?1:-1),orbit.minDistance,orbit.maxDistance));
       camera.position.copy(orbit.target).add(relative);orbit.update();
     }else if(e.key==='Enter'){
-      const visible=frogs.filter(f=>f.model.position.x*camera.position.x+f.model.position.z*camera.position.z>0);
+      const visible=mosaic.entries.filter(f=>f.position.x*camera.position.x+f.position.z*camera.position.z>=0);
       if(visible.length)reveal(visible[(++keyboardFrog)%visible.length]);
     }
   });
@@ -267,16 +264,10 @@ function start() {
         }
         snowPositions.needsUpdate=true;
       }
-      if(lit)bright.forEach((a,i)=>a.material.opacity= .68+.20*Math.sin(t*.0019+i*1.59));
-      star.rotation.y=.16*Math.sin(t*.0012);
+      glitter.rotation.y=t*.000055;
     }
-    frogs.forEach((f,i)=>{
-      const elapsed=t-(f.tapped??-2000);
-      const bounce=elapsed<870&&!reduced? Math.sin(elapsed*.010)*Math.pow(1-elapsed/870,2):0;
-      f.model.position.y=f.y+bounce*.35;
-      f.model.rotation.z=bounce*.39+(reduced?0:Math.sin(t*.0014+i)*.047);
-      f.model.rotation.y=f.yaw+bounce*.54;
-    });
+    animateForm(t);
+    mosaic.draw(t,reduced);
     renderer.render(scene,camera);
   });
   world.dataset.ready='true';

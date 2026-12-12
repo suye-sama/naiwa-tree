@@ -64,7 +64,7 @@ button {
   color: #ffe2a2;
 }
 #shake:hover { border-color: #ffdc98; background-color: #292218; }
-#wish {
+#shakeHint {
   position: absolute;
   bottom: 12px;
   left: 50%;

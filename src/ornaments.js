@@ -8,9 +8,9 @@ const outlines={
   blush:'M18 100 L21 78 Q10 69 0 59 L0 38 Q8 24 27 17 Q34 16 25 29 L32 25 Q42 0 66 4 Q84 8 87 34 Q88 51 100 65 L100 100 Z',
   smug:'M0 100 L0 60 L16 47 Q12 41 19 32 Q27 8 53 13 Q75 12 81 31 Q100 44 77 57 L100 71 L100 90 L73 97 Z'
 };
-const alphaOnly=new Set(['selfie','splash','laptop']);
+const alphaOnly=new Set(['selfie','splash','laptop','stand','night']);
 const softShadow=new Set(['love','tilt','wink','victory','cheek','grapes','kick','mushroom','rest','lotus','curious','milk','grin','weight','walk','down','balance']);
-const portraits=new Set(['chin','cross','laugh','inspect','thumb','foot','hush','shock','salute','peace','phone','smug','point','peek','hips','heart','shy','proud','blush','read','suit','rub','smirk','wave','hands','angel','belly']);
+const portraits=new Set(['chin','cross','laugh','inspect','thumb','foot','hush','shock','salute','peace','phone','smug','point','peek','hips','heart','shy','proud','blush','read','suit','rub','smirk','wave','hands','angel','belly','angry','robe','profile','lean']);
 const warmFloor=new Set(['love','tilt','wink','kick','victory','grapes','mushroom','cheek']);
 const sample=document.createElement('canvas');
 const ctx=sample.getContext('2d',{willReadFrequently:true});
@@ -40,6 +40,11 @@ function coverage(image,key){
     mask[i]=rgba[p+3]>=100&&(hasAlpha||!background)?255:0;
     if(lightFloor&&i>w*h*.83&&b>110)mask[i]=0;
     if(key==='read'&&i>h*w*.87)mask[i]=0;
+    if(key==='raise'&&i>w*h*.81){
+      const x=(i%w)/w,y=i/(w*h);
+      if(y>.94||((x<.29||x>.76)&&y>.907)||(b>110&&r-b<66))mask[i]=0;
+    }
+    if(key==='roar'&&i>w*h*.7&&Math.max(r,g,b)-Math.min(r,g,b)<23&&b>48)mask[i]=0;
   }
   // Keep islands such as a floating heart but ignore small detached flecks.
   const queue=new Int32Array(w*h);
@@ -64,7 +69,7 @@ function coverage(image,key){
   if(!hasAlpha)for(let i=0;i<mask.length;i++)if(mask[i]===0){
     const size=flood(i,0,2);
     if(floor&&i>w*h*.8)continue;
-    if(key!=='belly'&&size>w*h*.006)continue;
+    if(key!=='belly'&&key!=='vest'&&size>w*h*.006)continue;
     let interior=true;
     for(let j=0;j<size;j++){
       const k=queue[j];

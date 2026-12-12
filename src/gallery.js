@@ -1,4 +1,4 @@
-// Local Naiwa Hub originals are included in the bundle so every turn shows all 64 images.
+// Local Naiwa Hub originals are included in the bundle so every turn shows all 80 images.
 import restImage from '../dist/assets/gallery/rest.webp';
 import pushImage from '../dist/assets/gallery/push-still.webp';
 import kissImage from '../dist/assets/gallery/kiss.webp';
@@ -63,6 +63,22 @@ import handsImage from '../dist/assets/gallery/hands-still.webp';
 import balanceImage from '../dist/assets/gallery/balance.webp';
 import tumbleImage from '../dist/assets/gallery/tumble-still.webp';
 import weightImage from '../dist/assets/gallery/weight-still.webp';
+import angryImage from '../dist/assets/gallery/annoyed.webp';
+import tinyheartImage from '../dist/assets/gallery/tinyheart-still.webp';
+import standImage from '../dist/assets/gallery/stand-still.webp';
+import stanceImage from '../dist/assets/gallery/stance-still.webp';
+import robeImage from '../dist/assets/gallery/robe-still.webp';
+import profileImage from '../dist/assets/gallery/profile-still.webp';
+import vestImage from '../dist/assets/gallery/vest-still.webp';
+import kittenImage from '../dist/assets/gallery/kitten-still.webp';
+import shadesImage from '../dist/assets/gallery/shades-still.webp';
+import sidekickImage from '../dist/assets/gallery/sidekick-still.webp';
+import raiseImage from '../dist/assets/gallery/raise-still.webp';
+import roarImage from '../dist/assets/gallery/roar-still.webp';
+import leanImage from '../dist/assets/huh.webp';
+import blushnapImage from '../dist/assets/gallery/blushnap-still.webp';
+import toppleImage from '../dist/assets/gallery/topple-still.webp';
+import nightImage from '../dist/assets/gallery/night-still.webp';
 
 export const memes = [
   ["rest", "扶肚站立", "ghn-nailongnaiwa-40dd4acd59d0", restImage],
@@ -129,6 +145,22 @@ export const memes = [
   ["balance", "单腿平衡", "ghn-nailongnaiwa-2629d702b59c", balanceImage],
   ["tumble", "倒立托脸", "dot-naiwa-0877", tumbleImage],
   ["weight", "举重", "dot-naiwa-1498", weightImage],
+  ["angry", "抱臂怒视", "dot-naiwa-1111", angryImage],
+  ["tinyheart", "胸前比心", "community-naiwa-a08491be9a91", tinyheartImage],
+  ["stand", "垂手站好", "dot-naiwa-2023", standImage, "assets/gallery/stand-motion.webp"],
+  ["stance", "马步挺肚", "dot-naiwa-0227", stanceImage],
+  ["robe", "合掌许愿", "dot-naiwa-0938", robeImage],
+  ["profile", "侧眼看你", "ghn-naiwa-wallpaper-0c79517c5ce3", profileImage],
+  ["vest", "黑背心耍酷", "github-naiwa-55ab02b74d86", vestImage],
+  ["kitten", "喂小猫", "dot-naiwa-0906", kittenImage],
+  ["shades", "墨镜招手", "dot-naiwa-0928", shadesImage],
+  ["sidekick", "侧躺抬腿", "dot-naiwa-0969", sidekickImage],
+  ["raise", "坐地举腿", "dot-naiwa-0930", raiseImage],
+  ["roar", "笑趴了", "dot-naiwa-0062", roarImage],
+  ["lean", "探头打量", "naiwa-19", leanImage, "assets/huh-anim.webp"],
+  ["blushnap", "躺着偷乐", "dot-naiwa-0776", blushnapImage],
+  ["topple", "歪倒了", "dot-naiwa-0887", toppleImage],
+  ["night", "睡帽奶蛙", "dot-naiwa-2000", nightImage, "assets/gallery/night-motion.webp"],
 ].map(([key,name,slug,image,animation])=>({
   key, name, image, animation,
   source:'https://naiwahub.com/zh/memes/'+slug

@@ -17,7 +17,7 @@ function treeLayout() {
     return {...target(anchor.x,anchor.y-.65,anchor.z,yaw,0,scale),anchor};
   }
   const crown = [hanger(.998)];
-  for(const [row,count] of [13,12,11,10,8,6,3].entries()) {
+  for(const [row,count] of [17,16,14,12,10,7,3].entries()) {
     const span=Math.min(1,garlandTurns-row);
     const offset=.25+.5*(row%2);
     for(let i=0;i<count;i++){
@@ -54,10 +54,10 @@ function solidLayout(outline, isHeart) {
       spots.push(target(p.x,p.y+4.65,z,outward));
     }
   }
-  band(30,1,0,.2);
+  band(34,1,0,.2);
   for(const side of [1,-1]){
-    band(10,.73,side*1.04,side===1?.2:.7);
-    band(6,.39,side*1.47,side===1?.5:0);
+    band(14,.73,side*1.04,side===1?.2:.7);
+    band(8,.39,side*1.47,side===1?.5:0);
     spots.push(target(0,4.65+(isHeart?.18:0),side*1.72,side===1?0:Math.PI));
   }
   return spots;
@@ -84,7 +84,9 @@ function assignOrnaments(){
     ['love',.2,2.21], ['smirk',-.7,5.1], ['rub',.9,5.1],
     ['push',.15,4.2], ['wave',1.8,4.1], ['peek',-1.2,2.6],
     ['peace',-2,2.15], ['tease',1.88,2.24], ['laugh',0,1],
-    ['twist',-1.1,1.1], ['victory',1.5,1.1], ['jump',.1,6.9]
+    ['twist',-1.1,1.1], ['victory',1.5,1.1], ['jump',.1,6.9],
+    ['shades',2.4,1.45], ['stand',-2.6,1.23], ['night',.52,5.94],
+    ['angry',-.43,2.93], ['stance',-1.5,4.23], ['blushnap',2.32,3.1]
   ]){
     const score=i=>{
       const p=formations.tree[i].position;
@@ -95,7 +97,13 @@ function assignOrnaments(){
     if(!available.delete(index))throw new Error('Invalid featured pose '+key);
     indices.set(slot,index);
   }
-  const remaining=available.values();
+  // Distribute the new portraits along the entire spiral rather than bunching them at the top.
+  const pool=[...available], shuffle=random(16206);
+  for(let i=pool.length-1;i>0;i--){
+    const j=Math.floor(shuffle()*(i+1));
+    [pool[i],pool[j]]=[pool[j],pool[i]];
+  }
+  const remaining=pool.values();
   for(const i of hanging)if(!indices.has(i))indices.set(i,remaining.next().value);
   return hanging.map(i=>indices.get(i));
 }
@@ -110,7 +118,7 @@ export function createMosaic(parent){
   });
   const entries=hangingPoses.map((spot,i)=>({
     memeIndex:assignments[i], position:spot.position.clone(), formScale:spot.scale,
-    scale:.695+randomize()*.066+(assignments[i]<2?.055:0),
+    scale:.66+randomize()*.064+(assignments[i]<2?.055:0),
     attachment:1, roll:0, delay:randomize()*.22, tapped:-2000,
     burst:new T.Vector3((randomize()-.5)*7,(randomize()-.34)*6,(randomize()-.5)*8)
   }));

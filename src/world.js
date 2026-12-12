@@ -223,7 +223,7 @@ function start() {
   addHangers(treeDecorations,mosaic.layouts.tree);
   const sparkles=addTreeLights(treeDecorations);
   const frost=addFrost(treeDecorations);
-  const decor=addFestiveDecor(treeDecorations,mosaic.layouts.tree);
+  addFestiveDecor(treeDecorations,mosaic.layouts.tree);
 
   const illumination=illuminate(scene,treeDecorations,topper);
   let litUntil=0;
@@ -238,14 +238,14 @@ function start() {
 
   const dust=addStardust(scene);
   const zoom=attachZoom(camera,orbit,canvas,reduced,hideReaction);
-  const wish=get('wish');
-  let wishTimer;
-  function showWish(text){
+  const shakeHint=get('shakeHint');
+  let shakeHintTimer;
+  function showShakeHint(text){
     hideReaction();
-    clearTimeout(wishTimer);
-    wish.textContent=text;
-    wish.hidden=false;
-    wishTimer=setTimeout(()=>wish.hidden=true,3000);
+    clearTimeout(shakeHintTimer);
+    shakeHint.textContent=text;
+    shakeHint.hidden=false;
+    shakeHintTimer=setTimeout(()=>shakeHint.hidden=true,3000);
   }
 
   const reaction=get('reaction'), image=get('gif'), gifButton=get('gif-button');
@@ -258,7 +258,7 @@ function start() {
     if(restoreFocus)canvas.focus();
   }
   function reveal(tile){
-    wish.hidden=true;
+    shakeHint.hidden=true;
     selected=memes[tile.memeIndex];
     tile.tapped=performance.now();
     gifOpen=false;
@@ -288,7 +288,7 @@ function start() {
     if(name===formation)return;
     zoom.reset();
     formation=name;
-    wish.hidden=true;
+    shakeHint.hidden=true;
     get('shake').hidden=name!=='tree';
     illumination.setShape(name);
     litUntil=0;
@@ -352,8 +352,8 @@ function start() {
       if(distance<Math.max(21,radius))return topper;
     }
     ray.setFromCamera(ndc,camera);
-    const hit=ray.intersectObjects(treeDecorations.visible?[trunk,...decor.tags,...mosaic.meshes]:mosaic.meshes,false)[0];
-    if(hit?.object===trunk||hit?.object.userData.wish)return hit.object;
+    const hit=ray.intersectObjects(treeDecorations.visible?[trunk,...mosaic.meshes]:mosaic.meshes,false)[0];
+    if(hit?.object===trunk)return hit.object;
     return hit?.object.userData.tile ?? null;
   }
   const pull=attachPull({canvas,camera,orbit,rig,tiles:mosaic.entries,tree:treeDecorations,
@@ -365,7 +365,7 @@ function start() {
     }});
   get('shake').onclick=()=>{
     pull.shake();
-    showWish('试试拉住树顶的星星，再松开！');
+    showShakeHint('试试拉住树顶的星星，再松开！');
   };
   let down=null, keyboardFrog=-1;
   canvas.addEventListener('pointerdown',e=>{down=e.isPrimary&&e.button===0?{x:e.clientX,y:e.clientY,id:e.pointerId}:null});
@@ -375,10 +375,6 @@ function start() {
     down=null;const item=pick(e);
     if(item===topper)lightStar();
     else if(item===trunk)pull.shake();
-    else if(item?.userData?.wish){
-      showWish(item.userData.wish);
-      pull.shake();
-    }
     else if(item)reveal(item);
   });
   let hoverTime=-Infinity;
@@ -471,7 +467,7 @@ function start() {
     animateFormation(t);
     const motion=pull.update(dt);
     frost(reduced?0:dt,canvas.height*1.48,motion.energy);
-    decor.update(reduced?0:t*.001,motion.swing);
+
     mosaic.draw(t,reduced);
     renderer.render(scene,camera);
   });

@@ -33,7 +33,7 @@ export function attachPull({canvas,camera,orbit,rig,tiles,tree,pick,topper,trunk
     if(!tree.visible)return;
     const rect=canvas.getBoundingClientRect();
     const item=pick(e);
-    const direct=item===topper||item===trunk||item?.userData?.wish;
+    const direct=item===topper||item===trunk;
     center.set(0,4.6,0).project(camera);
     top.set(0,10.1*rig.userData.height,0).project(camera);
     bottom.set(0,0,0).project(camera);
@@ -99,7 +99,7 @@ export function attachPull({canvas,camera,orbit,rig,tiles,tree,pick,topper,trunk
     axis.set(camera.position.x,0,camera.position.z).normalize();
     rig.quaternion.setFromAxisAngle(axis,-lean.value);
     rig.scale.y=1+(rig.userData.height-1)*tiles[0].attachment+stretch.value;
-    return {swing:clamp(-lean.velocity*.27+stretch.velocity*.13,-.5,.5),
+    return {
       energy:Math.min(1,Math.abs(lean.velocity)+Math.abs(stretch.velocity)+Math.abs(lean.value)*3)};
   }
   return {update,shake};

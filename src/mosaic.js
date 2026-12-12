@@ -1,55 +1,29 @@
 import * as T from 'three';
-import shy from '../dist/assets/shy.webp';
-import wave from '../dist/assets/wave.webp';
-import angel from '../dist/assets/angel.webp';
-import dance from '../dist/assets/dance.webp';
-import pink from '../dist/assets/pink.webp';
-import shades from '../dist/assets/shades.webp';
-import purple from '../dist/assets/purple.webp';
-import huh from '../dist/assets/huh.webp';
-import skirt from '../dist/assets/skirt.webp';
-import tongue from '../dist/assets/tongue.webp';
-import thought from '../dist/assets/thought.webp';
-import { random } from './models.js';
-import { characterGeometry } from './characters.js';
-import { makeCharacterMaterial } from './character-material.js';
-
-// Local poster frames and animations from https://naiwahub.com/zh/memes?format=animated
-export const memes = [
-  ['shy','捧脸奶蛙',shy], ['pink','委屈奶蛙',pink],
-  ['wave','摇摆奶蛙',wave], ['purple','紫宝石奶蛙',purple],
-  ['laugh','凝视奶蛙'], ['shades','墨镜奶蛙',shades],
-  ['angel','天使奶蛙',angel], ['sleepy','睡帽奶蛋'],
-  ['cheer','点赞奶蛙'], ['skirt','百褶裙奶蛙',skirt],
-  ['dance','跳舞奶蛙',dance], ['huh','疑惑奶蛙',huh],
-  ['tongue','吐舌奶蛙',tongue], ['thought','思考奶蛙',thought],
-  ['lean','窗边奶蛙'], ['bellylaugh','捧腹大笑'], ['foot','抬脚奶蛙']
-].map(([key,name,image])=>({key,name,image:image||'assets/references/'+key+'.png'}));
+import { random, treeGarland, garlandTurns, hangerDrop } from './models.js';
+import { ornament } from './ornaments.js';
+import { memes } from './gallery.js';
+export { memes };
 
 const turn = Math.PI*2;
 export const formationNames = { tree:'圣诞树', heart:'爱心', star:'星星' };
-const treePoint = (y,radius,a,lean=0) => target(Math.cos(a)*radius,y,Math.sin(a)*radius,Math.PI/2-a,lean);
-function target(x,y,z,yaw,lean=0) {
-  return { position:new T.Vector3(x,y,z), rotation:new T.Quaternion().setFromEuler(new T.Euler(0,yaw,lean,'YXZ')) };
+function target(x,y,z,yaw,lean=0,scale=1) {
+  return { position:new T.Vector3(x,y,z), rotation:new T.Quaternion().setFromEuler(new T.Euler(0,yaw,lean,'YXZ')), scale };
 }
 function treeLayout() {
-  const crown = [treePoint(8.51,0,Math.PI/2)];
-  // Each tier starts with a wide skirt and narrows before the next skirt begins.
-  const tiers = [
-    [1.27,3.57,21],[1.98,2.66,17],[2.61,1.67,13],
-    [3.22,2.72,15],[3.92,1.91,11],[4.55,1.16,8],
-    [5.14,1.88,10],[5.84,1.17,7],[6.49,.66,5],
-    [7.05,.97,5],[7.78,.45,3]
-  ];
-  for(const [row,[y,radius,count]] of tiers.entries()) {
+  function hanger(progress){
+    const anchor=treeGarland.getPoint(progress);
+    const yaw=Math.atan2(anchor.x,anchor.z);
+    const scale=.84-.20*T.MathUtils.smoothstep(progress,.72,1);
+    return {...target(anchor.x,anchor.y-.65,anchor.z,yaw,0,scale),anchor};
+  }
+  const crown = [hanger(.998)];
+  for(const [row,count] of [13,12,11,10,8,6,3].entries()) {
+    const span=Math.min(1,garlandTurns-row);
+    const offset=.25+.5*(row%2);
     for(let i=0;i<count;i++){
-      const angle=turn*(i+.5*(row%2))/count + row*.24;
-      const branch=Math.cos(5*angle+row*.7);
-      const spread=radius*(1+.056*branch);
-      crown.push(treePoint(y-.16*branch,spread,angle,.10*Math.cos(3*angle+row)));
+      crown.push(hanger((row+span*(i+offset)/count)/garlandTurns));
     }
   }
-  for(let i=0;i<4;i++)crown.push(treePoint(.53,.39,turn*i/4+.13));
   return crown;
 }
 
@@ -76,92 +50,89 @@ function solidLayout(outline, isHeart) {
   function band(count,radius,z,phase){
     for(let i=0;i<count;i++) {
       const p=path.getPointAt((i+phase)/count).multiplyScalar(radius);
-      const outward=Math.atan2(p.x*.38, z || 0.04);
+      const outward=Math.atan2(p.x*.38, z || 2.3);
       spots.push(target(p.x,p.y+4.65,z,outward));
     }
   }
-  band(34,1,0,.2);
+  band(30,1,0,.2);
   for(const side of [1,-1]){
-    band(19,.91,side*1.05,side===1?.23:.7);
-    band(15,.65,side*1.56,.6);
-    band(8,.34,side*1.88,.32);
-    spots.push(target(0,4.65+(isHeart?.18:0),side*2.06,side===1?0:Math.PI));
+    band(10,.73,side*1.04,side===1?.2:.7);
+    band(6,.39,side*1.47,side===1?.5:0);
+    spots.push(target(0,4.65+(isHeart?.18:0),side*1.72,side===1?0:Math.PI));
   }
   return spots;
 }
 
-const tree = treeLayout();
 const byHeight = (a,b)=>a.position.y-b.position.y || a.position.x-b.position.x || a.position.z-b.position.z;
-export const formations = {
-  tree:tree.sort(byHeight),
+const formations = {
+  tree:treeLayout().sort(byHeight),
   heart:solidLayout(heartOutline(),true).sort(byHeight),
   star:solidLayout(starOutline(),false).sort(byHeight)
 };
-export const pieceCount = tree.length;
 
-function referencePositions(){
-  const pinned=new Map();
-  const anchors=[
-    ['laugh',0,8.51],
-    ['sleepy',-.98,5.14],
-    ['cheer',.96,5.14],
-    ['lean',-1.18,3.92],
-    ['foot',1.7,3.22],
-    ['bellylaugh',.1,1.98]
-  ];
-  for(const [key,x,y] of anchors){
-    let closest=-1,distance=Infinity;
-    formations.tree.forEach(({position:p},i)=>{
-      if(pinned.has(i)||p.z<-.01)return;
-      const score=(p.x-x)**2+3.5*(p.y-y)**2-.21*p.z;
-      if(score<distance){distance=score;closest=i}
-    });
-    if(closest>=0)pinned.set(closest,memes.findIndex(meme=>meme.key===key));
+function assignOrnaments(){
+  const hanging=formations.tree.map((spot,i)=>i);
+  if(Object.values(formations).some(layout=>layout.length!==memes.length) ||
+    ['key','image','source'].some(field=>new Set(memes.map(m=>m[field])).size!==hanging.length)){
+    throw new Error('Every hanger needs a unique gallery image');
   }
-  return pinned;
+  // Order the front-facing hangers first so the two reference poses are easy to find.
+  const indices=new Map();
+  const available=new Set(memes.map((_,i)=>i));
+  for(const [key,x,y] of [
+    ['rest',-.96,3.6], ['grin',1.28,3.62], ['wink',0,8.51],
+    ['love',.2,2.21], ['smirk',-.7,5.1], ['rub',.9,5.1],
+    ['push',.15,4.2], ['wave',1.8,4.1], ['peek',-1.2,2.6],
+    ['peace',-2,2.15], ['tease',1.88,2.24], ['laugh',0,1],
+    ['twist',-1.1,1.1], ['victory',1.5,1.1], ['jump',.1,6.9]
+  ]){
+    const score=i=>{
+      const p=formations.tree[i].position;
+      return (p.x-x)**2+3.5*(p.y-y)**2-.38*p.z;
+    };
+    const slot=hanging.filter(i=>!indices.has(i)).sort((a,b)=>score(a)-score(b))[0];
+    const index=memes.findIndex(m=>m.key===key);
+    if(!available.delete(index))throw new Error('Invalid featured pose '+key);
+    indices.set(slot,index);
+  }
+  const remaining=available.values();
+  for(const i of hanging)if(!indices.has(i))indices.set(i,remaining.next().value);
+  return hanging.map(i=>indices.get(i));
 }
 
 export function createMosaic(parent){
   const randomize=random(3675);
-  const material=makeCharacterMaterial();
-  const featured=referencePositions();
-  const entries = formations.tree.map((spot,i)=>{
-    const index=(i*9+Math.floor(randomize()*memes.length))%memes.length;
-    const memeIndex=featured.get(i)??index;
-    return {
-      memeIndex, position:spot.position.clone(), rotation:spot.rotation.clone(),
-      scale:.77+randomize()*.17+(featured.has(i)?.11:0), delay:randomize()*.22, tapped:-2000,
-      burst:new T.Vector3((randomize()-.5)*7,(randomize()-.34)*6,(randomize()-.5)*8),
-      axis:new T.Vector3(randomize()-.5,randomize()-.5,randomize()-.5).normalize()
-    };
+  const assignments=assignOrnaments();
+  const hangingPoses=formations.tree.map(spot=>{
+    const position=spot.anchor.clone();
+    position.y-=hangerDrop;
+    return {...spot,position,attachment:1};
   });
-  const batches=memes.map((m,memeIndex)=>{
-    const items=entries.filter(item=>item.memeIndex===memeIndex);
-    const mesh=new T.InstancedMesh(characterGeometry(m.key),material,items.length);
-    mesh.castShadow=true;
-    mesh.receiveShadow=true;
-    mesh.instanceMatrix.setUsage(T.DynamicDrawUsage);
-    mesh.frustumCulled=false;
-    // Raycasting uses this sphere even as instances travel between layouts.
-    mesh.boundingSphere = new T.Sphere(new T.Vector3(0,4.5,0),13);
-    mesh.userData.items=items;
-    parent.add(mesh);
-    return {mesh,items};
-  });
-  const object=new T.Object3D();
-  function draw(now,reduced) {
-    for (const {mesh,items} of batches) {
-      items.forEach((tile,i)=>{
-        const t = now-tile.tapped;
-        const jump = t<680&&!reduced?Math.sin(t*.014)*(1-t/680)**2:0;
-        object.position.copy(tile.position);object.position.y+=jump*.32;
-        object.quaternion.copy(tile.rotation);object.rotateZ(jump*.45);
-        object.scale.setScalar(tile.scale*(1+jump*.16));
-        object.updateMatrix();mesh.setMatrixAt(i,object.matrix);
-      });
-      mesh.instanceMatrix.needsUpdate=true;
+  const entries=hangingPoses.map((spot,i)=>({
+    memeIndex:assignments[i], position:spot.position.clone(), formScale:spot.scale,
+    scale:.695+randomize()*.066+(assignments[i]<2?.055:0),
+    attachment:1, roll:0, delay:randomize()*.22, tapped:-2000,
+    burst:new T.Vector3((randomize()-.5)*7,(randomize()-.34)*6,(randomize()-.5)*8)
+  }));
+  const meshes=[];
+  const ready=Promise.all(entries.map(async tile=>{
+    const sprite=await ornament(memes[tile.memeIndex]);
+    sprite.userData.tile=tile;
+    meshes.push(sprite);
+    parent.add(sprite);
+  }));
+  function draw(now,reduced){
+    for(const sprite of meshes){
+      const {tile,shape}=sprite.userData;
+      const t=now-tile.tapped;
+      const jump=t<680&&!reduced?Math.sin(t*.014)*(1-t/680)**2:0;
+      const scale=tile.formScale*tile.scale;
+      // Sprite planes face the lens. The cap stays attached to the same pixel around the tree.
+      sprite.center.lerpVectors(shape.center,shape.hook,tile.attachment);
+      sprite.position.copy(tile.position);
+      sprite.material.rotation=tile.roll+jump*.36;
+      sprite.scale.set(shape.width*scale,shape.height*scale,1);
     }
   }
-  draw(0,true);
-  return {entries, meshes:batches.map(b=>b.mesh), draw};
+  return {entries,layouts:{...formations,tree:hangingPoses},meshes,ready,draw};
 }

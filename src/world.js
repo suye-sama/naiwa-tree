@@ -1,31 +1,155 @@
 import * as T from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
-import { random, matte, ellipsoid, gift, starTopper } from './models.js';
-import { createMosaic, formations, formationNames, memes, pieceCount } from './mosaic.js';
+import { random, matte, starTopper, woodenTrunk, treeGarland, hangerDrop } from './models.js';
+import { createMosaic, formationNames, memes } from './mosaic.js';
+import { illuminate } from './illumination.js';
+import { addStardust } from './stardust.js';
+import { attachZoom } from './zoom.js';
 
 const get = id => document.getElementById(id);
 const world = get('world');
+const controls = document.querySelector('.formations');
 const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
-const icons = {
-  pine:'M12 2l5 7h-3l5 6h-4l5 5H4l5-5H5l5-6H7z M12 20v2',
-  heart:'M12 20S3 15 3 8.9C3 4.7 8.3 3 12 7c3.7-4 9-2.3 9 1.9C21 15 12 20 12 20Z',
-  star:'m12 2 3 6 7 1-5 5 1.2 7L12 18l-6.2 3L7 14 2 9l7-1z',
-  shuffle:'M3 5h2c5 0 9 14 14 14h2m-3-3 3 3-3 3M3 19h2c5 0 9-14 14-14h2m-3-3 3 3-3 3',
-  snow:'M12 2v20M3.3 7l17.4 10M3.3 17L20.7 7M9 4l3 3 3-3M9 20l3-3 3 3M4 10l4-1-1-4M17 19l-1-4 4-1M4 14l4 1-1 4M17 5l-1 4 4 1',
-  orbit:'M20 10a8 8 0 1 1-3-4M20 4v6h-6M12 8v4l3 2',
-  reset:'M4 10a8 8 0 1 1 1 7M4 4v6h6',
-  mute:'M11 5L6 9H3v6h3l5 4zM16 9l5 6m0-6-5 6',
-  sound:'M11 5L6 9H3v6h3l5 4zM15 9a4 4 0 0 1 0 6m3-9a8 8 0 0 1 0 12',
-  close:'M6 6l12 12M18 6L6 18',
-  drag:'M9 3h6m-3 0v18m-3 0h6M3 9v6m0-3h18m0-3v6'
-};
-function icon(element,key){
-  element.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.55" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="'+icons[key]+'"/></svg>';
+const turn = Math.PI * 2;
+
+const music = get('music');
+const sound = get('sound');
+music.volume = .55;
+function updateMusicButton() {
+  sound.setAttribute('aria-pressed',String(!music.paused));
+  sound.querySelector('span').textContent=music.paused?'音乐关':'音乐开';
 }
-document.querySelectorAll('[data-icon]').forEach(el=>icon(el,el.dataset.icon));
+music.addEventListener('playing',updateMusicButton);
+music.addEventListener('pause',updateMusicButton);
+sound.onclick=async ()=>{
+  get('music-status').textContent='';
+  if(!music.paused){
+    music.pause();
+    return;
+  }
+  try {
+    await music.play();
+  } catch(error) {
+    if(error.name==='AbortError')return;
+    get('music-status').textContent='音乐加载失败，请点击重试';
+    updateMusicButton();
+  }
+};
+
+// The ends of these tapered sections bound the stand, ornaments and star.
+const treeProfile = [
+  [-.07,4.47],[1.6,4.47],[3.5,3.45],[5.45,2.63],[7.36,1.75],[8.95,.85],[10.2,.65]
+];
+
+function glowTexture(stops) {
+  const canvas = document.createElement('canvas');
+  canvas.width = canvas.height = 64;
+  const ctx = canvas.getContext('2d');
+  const glow = ctx.createRadialGradient(32,32,0,32,32,32);
+  for (const [stop,alpha] of stops) glow.addColorStop(stop,'rgba(255,255,255,'+alpha+')');
+  ctx.fillStyle = glow;
+  ctx.fillRect(0,0,64,64);
+  return new T.CanvasTexture(canvas);
+}
+
+function points(scene, count, positionAt, material) {
+  const positions = new Float32Array(count * 3);
+  for (let i=0;i<count;i++) positions.set(positionAt(i),i*3);
+  const geometry = new T.BufferGeometry();
+  geometry.setAttribute('position',new T.BufferAttribute(positions,3));
+  const cloud = new T.Points(geometry,material);
+  scene.add(cloud);
+  return cloud;
+}
+
+function addTreeLights(scene) {
+  const map = glowTexture([[0,1],[.24,1],[.41,.68],[.64,.18],[1,0]]);
+  const r = random(76952);
+  const radiusAt = y => Math.max(.035,4.14-.456*y);
+  const fromPolar = (y,radius,angle) => [radius*Math.cos(angle),y,radius*Math.sin(angle)];
+  const branchLight = () => {
+    const y = .85+8.15*(1-(1-r())**.72);
+    const angle = r()*turn;
+    const radius = radiusAt(y)*(.30+.86*Math.sqrt(r()));
+    return fromPolar(y,radius,angle);
+  };
+  const material = (color,size,opacity) => new T.PointsMaterial({
+    color,size,opacity,map,transparent:true,depthWrite:false,blending:T.AdditiveBlending,toneMapped:false
+  });
+  points(scene,1720,branchLight,material(0xffe9bd,.138,.96));
+  return points(scene,165,branchLight,material(0xfff5d9,.245,.94));
+}
+
+function glowMaterial(color,opacity) {
+  return new T.MeshBasicMaterial({
+    color,opacity,transparent:true,depthWrite:false,blending:T.AdditiveBlending,toneMapped:false
+  });
+}
+
+function addGarland(parent) {
+  const elapsed={value:0};
+  const material=new T.ShaderMaterial({
+    uniforms:{
+      elapsed,
+      amber:{value:new T.Color(0xff9f39)},
+      white:{value:new T.Color(0xfff2cc)}
+    },
+    vertexShader:`
+      varying float along;
+      varying float facing;
+      void main() {
+        vec4 view = modelViewMatrix * vec4(position, 1.0);
+        along = uv.x;
+        facing = max(0.0, dot(normalize(normalMatrix * normal), normalize(-view.xyz)));
+        gl_Position = projectionMatrix * view;
+      }
+    `,
+    fragmentShader:`
+      uniform float elapsed;
+      uniform vec3 amber;
+      uniform vec3 white;
+      varying float along;
+      varying float facing;
+      void main() {
+        float sweep = pow(.5 + .5*cos(6.2831853*(along*3.0 - elapsed*.58)), 9.0);
+        vec3 color = mix(amber, white, .25 + .75*sweep) * (.78 + .25*facing);
+        gl_FragColor = vec4(color, 1.0);
+        #include <colorspace_fragment>
+      }
+    `,
+    toneMapped:false
+  });
+  parent.add(new T.Mesh(new T.TubeGeometry(treeGarland,768,.028,8),material));
+  parent.add(new T.Mesh(new T.TubeGeometry(treeGarland,768,.079,8),glowMaterial(0xffad59,.24)));
+  parent.add(new T.Mesh(new T.TubeGeometry(treeGarland,768,.15,8),glowMaterial(0xff962e,.065)));
+  return elapsed;
+}
+
+function addHangers(parent,poses) {
+  const hangers=poses.filter(pose=>pose.anchor);
+  const metal=matte(0xffdc99,.35,.36);
+  const hook=new T.InstancedMesh(new T.TorusGeometry(.068,.014,8,20),metal,hangers.length);
+  const cord=new T.InstancedMesh(new T.CylinderGeometry(.013,.013,hangerDrop-.095,8),metal,hangers.length);
+  const collar=new T.InstancedMesh(new T.CylinderGeometry(.037,.059,.046,12),metal,hangers.length);
+  const mount=new T.Object3D();
+  for(const [i,{anchor,rotation}] of hangers.entries()){
+    mount.position.copy(anchor);
+    mount.position.y-=.027;
+    mount.quaternion.copy(rotation);
+    mount.updateMatrix();
+    hook.setMatrixAt(i,mount.matrix);
+    mount.position.y=anchor.y-(hangerDrop+.075)/2;
+    mount.updateMatrix();
+    cord.setMatrixAt(i,mount.matrix);
+    mount.position.y=anchor.y-hangerDrop+.018;
+    mount.updateMatrix();
+    collar.setMatrixAt(i,mount.matrix);
+  }
+  parent.add(hook,cord,collar);
+}
 
 function start() {
-  const renderer=new T.WebGLRenderer({alpha:true,antialias:true,powerPreference:'high-performance'});
+  const renderer=new T.WebGLRenderer({antialias:true,powerPreference:'high-performance'});
   renderer.setPixelRatio(Math.min(devicePixelRatio,1.65));
   renderer.toneMapping=T.ACESFilmicToneMapping;
   renderer.toneMappingExposure=1.16;
@@ -33,23 +157,30 @@ function start() {
   renderer.shadowMap.type=T.PCFShadowMap;
   renderer.shadowMap.autoUpdate=false;
   renderer.shadowMap.needsUpdate=true;
-  renderer.domElement.tabIndex=0;
-  renderer.domElement.setAttribute('aria-label','圣诞树场景。方向键旋转，减号和加号缩放，回车依次查看奶蛙。');
-  world.append(renderer.domElement);
+  const canvas=renderer.domElement;
+  canvas.tabIndex=0;
+  function labelScene(name){
+    const hint=name==='tree' ? '点击树顶或按空格点亮星星。' : '';
+    canvas.setAttribute('aria-label',formationNames[name]+'场景。拖动或方向键旋转，加号和减号缩放，放大后双指或右键平移，按 0 复位。回车查看奶蛙。'+hint);
+  }
+  labelScene('tree');
+  world.append(canvas);
   const scene=new T.Scene();
-  scene.fog=new T.FogExp2(0x22273f,.033);
-  const camera=new T.PerspectiveCamera(33,1,.15,110);
-  camera.position.set(.18,5.9,20.9);
-  const orbit=new OrbitControls(camera,renderer.domElement);
-  orbit.target.set(0,4.65,0);
+  const camera=new T.PerspectiveCamera(37,1,.15,140);
+  camera.position.set(0,5.7,20.9);
+  const orbit=new OrbitControls(camera,canvas);
+  orbit.target.set(0,4.45,0);
   orbit.enablePan=false;
   orbit.enableDamping=!reduced;
-  orbit.minDistance=10;orbit.maxDistance=31;
-  orbit.minPolarAngle=Math.PI*.22;orbit.maxPolarAngle=Math.PI*.54;
-  orbit.autoRotateSpeed=.53;
+  orbit.minPolarAngle=Math.PI*.34;
+  orbit.maxPolarAngle=Math.PI*.54;
+  orbit.autoRotateSpeed=.58;
   orbit.rotateSpeed=.7;
   orbit.update();
-  orbit.saveState();
+  get('spin').onclick=event=>{
+    orbit.autoRotate=!orbit.autoRotate;
+    event.currentTarget.setAttribute('aria-pressed',String(orbit.autoRotate));
+  };
 
   scene.add(new T.HemisphereLight(0xdeebff,0x8180a3,1.18));
   const key=new T.DirectionalLight(0xffe3bc,2.75);
@@ -62,305 +193,254 @@ function start() {
   key.shadow.normalBias=.018;
   key.shadow.bias=-.000085;
   scene.add(key,key.target);
-  const rim=new T.DirectionalLight(0xadc8ff,2.28);
+  const rim=new T.DirectionalLight(0x74dfff,3.1);
   rim.position.set(4,7,-6);scene.add(rim);
   const fill=new T.DirectionalLight(0xe2e9ff,.56);
   fill.position.set(6,5,4);scene.add(fill);
 
-  const glowCanvas=document.createElement('canvas');glowCanvas.width=64;glowCanvas.height=64;
-  const ctx=glowCanvas.getContext('2d'), glow=ctx.createRadialGradient(32,32,0,32,32,32);
-  glow.addColorStop(0,'rgba(255,255,255,1)');glow.addColorStop(.14,'rgba(255,255,255,.60)');
-  glow.addColorStop(.39,'rgba(255,255,255,.16)');glow.addColorStop(1,'rgba(255,255,255,0)');
-  ctx.fillStyle=glow;ctx.fillRect(0,0,64,64);
-  const texture=new T.CanvasTexture(glowCanvas);
-  function halo(color,x,y,z,size,opacity,parent=scene){
-    const sprite=new T.Sprite(new T.SpriteMaterial({color,map:texture,transparent:true,opacity,blending:T.AdditiveBlending,depthWrite:false,fog:false}));
-    sprite.position.set(x,y,z);sprite.scale.setScalar(size);parent.add(sprite);return sprite;
-  }
   const mosaic=createMosaic(scene);
+  const treeDecorations=new T.Group();
+  scene.add(treeDecorations);
+  const trunk=woodenTrunk();
+  treeDecorations.add(trunk);
   const topper=starTopper();
   topper.position.set(0,9.53,0);
   topper.castShadow=true;
-  scene.add(topper);
-  const topperGlow=halo(0xffab48,0,9.53,0,2.3,.74);
-  const ribbons=new T.Group();
-  const ribbonMaterial=matte(0x5cae83,.5,.21);
-  const lampMaterial=new T.MeshStandardMaterial({color:0xffcc89,emissive:0xffa73f,emissiveIntensity:1.27});
-  for(const [row,[y,span]] of [[1.07,3.53],[3.02,2.67],[4.94,1.83],[6.87,.94]].entries()){
-    const points=[];
-    for(let i=0;i<80;i++){
-      const a=i*Math.PI/40;
-      const r=span*(1+.058*Math.cos(5*a+row*2.1));
-      const p=new T.Vector3(r*Math.cos(a),y+.13*Math.cos(5*a+row*2.1),r*Math.sin(a));
-      points.push(p);
-      if(i%5===row)ellipsoid(ribbons,lampMaterial,p.x,p.y-.052,p.z,.043,.046,.043);
-    }
-    const loop=new T.CatmullRomCurve3(points,true);
-    ribbons.add(new T.Mesh(new T.TubeGeometry(loop,96,.027,6,true),ribbonMaterial));
-  }
-  scene.add(ribbons);
-  let topperSize=1;
-  const moonGlow=halo(0x818aff,-9,9,-15,15,.32);
-  moonGlow.material.depthTest=false;moonGlow.renderOrder=-2;
-  halo(0xe788e8,8,4,-11,13,.20).renderOrder=-1;
-  const r=random(7234928);
+  treeDecorations.add(topper);
+  const softGlow=glowTexture([[0,1],[.14,.60],[.39,.16],[1,0]]);
+  const halo=new T.Sprite(new T.SpriteMaterial({
+    color:0xffc368,map:softGlow,transparent:true,opacity:.78,blending:T.AdditiveBlending,depthWrite:false
+  }));
+  halo.position.set(0,9.53,.06);
+  halo.scale.setScalar(3.4);
+  treeDecorations.add(halo);
 
-  const base=new T.Mesh(new T.LatheGeometry([
-    [0,-.50],[3.88,-.5],[4.36,-.44],[4.47,-.27],[4.46,-.12],[4.37,-.025],[4.23,.014],[0,.014]
-  ].map(p=>new T.Vector2(...p)),88),matte(0xc2d0e8,.82));
-  base.receiveShadow=true;
-  scene.add(base);
-  const ground=new T.Mesh(new T.PlaneGeometry(43,43),new T.MeshBasicMaterial({ color:0x8f92bf, map:texture, transparent:true, opacity:.24, depthWrite:false, fog:false }));
-  ground.rotation.x=-Math.PI/2;ground.position.y=-.51;scene.add(ground);
-  const contact = new T.Mesh(new T.PlaneGeometry(7.6,7.6),
-    new T.MeshBasicMaterial({color:0x30404a,map:texture,transparent:true,opacity:.66,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-1}));
-  contact.rotation.x=-Math.PI/2;contact.position.y=.024;scene.add(contact);
+  const garlandClock=addGarland(treeDecorations);
+  addHangers(treeDecorations,mosaic.layouts.tree);
+  const sparkles=addTreeLights(treeDecorations);
 
-  const drift=matte(0xc8d8e9,.9);
-  for(let i=0;i<26;i++){
-    const a=r()*Math.PI*2,rad=3.35+r()*.9;
-    ellipsoid(scene,drift,Math.cos(a)*rad,-.032,Math.sin(a)*rad,.2+r()*.34,.07+r()*.034,.16+r()*.18);
-  }
-  const colors=[[0xa93858,0xe9b763],[0x327b6f,0xffc77b],[0x593e80,0xefbfd1],[0xb97b4d,0xf4dbc6]];
-  [[-2.72,.92,.67],[2,1.84,.86],[-1.95,2.04,.85],[2.65,1.15,.57],[1.1,2.64,.57],[-2.76,-.76,.56],[1.96,-1.36,.70]].forEach(([x,z,size],i)=>{
-    gift(scene,x,z,size*.85,...colors[i%colors.length],r()*1.5);
-  });
-
-  const distant=new T.InstancedMesh(new T.ConeGeometry(1,1,9),matte(0xffffff,1),340);
-  const dummy=new T.Object3D();
-  for(let i=0;i<85;i++){
-    const a=r()*Math.PI*2,d=34+r()*14;
-    const h=2.8+r()*5.2;
-    const tint=new T.Color().setHSL(.60+r()*.037,.32,.12+r()*.085);
-    for(let j=0;j<4;j++){
-      dummy.position.set(Math.cos(a)*d,-.25+h*(.25+j*.167),Math.sin(a)*d);
-      const width=h*(.26-j*.051);dummy.scale.set(width,h*(.61-j*.055),width);dummy.updateMatrix();
-      distant.setMatrixAt(i*4+j,dummy.matrix);distant.setColorAt(i*4+j,tint);
-    }
-  }
-  scene.add(distant);
-
-  function points(count, init, material) {
-    const storage=new Float32Array(count*3);
-    for(let i=0;i<count;i++)storage.set(init(i),i*3);
-    const geometry=new T.BufferGeometry();
-    geometry.setAttribute('position',new T.BufferAttribute(storage,3));
-    const cloud=new T.Points(geometry,material);scene.add(cloud);
-    return cloud;
-  }
-  const sky=points(620,()=>{
-    const a=r()*Math.PI*2,d=27+r()*27;
-    return [Math.cos(a)*d,3+r()*31,Math.sin(a)*d];
-  },new T.PointsMaterial({color:0xedddff,map:texture,size:.215,opacity:.76,transparent:true,depthWrite:false,fog:false,blending:T.AdditiveBlending}));
-  sky.frustumCulled=false;
-  const snow=points(580,()=>[(r()-.5)*45,r()*21,(r()-.5)*42],
-    new T.PointsMaterial({color:0xf5f6ff,map:texture,size:.19,opacity:.94,transparent:true,depthWrite:false,fog:false}));
-  const snowPositions=snow.geometry.attributes.position;snow.frustumCulled=false;
-  const speed=Array.from({length:snowPositions.count},()=>.25+r()*.70);
-
-  const glintColor=new T.Color(0xffdc9a);
-  const glitter=points(64,()=>{
-    const a=r()*Math.PI*2,radius=3.5+r()*2.3;
-    return [Math.cos(a)*radius,.4+r()*8.8,Math.sin(a)*radius];
-  },new T.PointsMaterial({color:glintColor,map:texture,size:.24,opacity:.77,transparent:true,fog:false,depthWrite:false,blending:T.AdditiveBlending}));
-  let selected=null, gifOpen=false, last=0, notifyTimer, current='tree', morph=null;
-  let lastShadow=0;
-  function notify(text){
-    get('status').textContent=text;
-    clearTimeout(notifyTimer);
-    notifyTimer=setTimeout(()=>get('status').textContent='',1850);
-  }
-  const formationButtons=[...document.querySelectorAll('[data-formation]')];
-  get('total').textContent=memes.length+' 款表情 · '+pieceCount+' 个角色';
-
-  function form(name, replay=false){
-    if(name===current&&!replay)return;
-    current=name;
+  const illumination=illuminate(scene,treeDecorations,topper);
+  let litUntil=0;
+  function lightStar(){
     hideReaction();
-    formationButtons.forEach(button=>button.setAttribute('aria-pressed',String(button.dataset.formation===name)));
-    const slots=formations[name];
-    if(reduced){
-      mosaic.entries.forEach((tile,i)=>{tile.position.copy(slots[i].position);tile.rotation.copy(slots[i].rotation)});
-      mosaic.draw(0,true);
-      renderer.shadowMap.needsUpdate=true;
-      notify('已排成'+formationNames[name]);
-    }else{
-      const starts=mosaic.entries.map(tile=>({position:tile.position.clone(),rotation:tile.rotation.clone()}));
-      morph={at:performance.now(),starts,slots};
-    }
-    glintColor.set({tree:0xffdc9a,heart:0xf492c9,star:0x9ddcf5}[name]);
-    glitter.material.color.copy(glintColor);
-    playBell({tree:659,heart:784,star:988}[name]);
+    litUntil=performance.now()+1200;
+    if(!reduced)illumination.celebrate(topper.position.y);
   }
 
-  const roll=new T.Quaternion();
-  function animateForm(t){
+  const dust=addStardust(scene);
+  const zoom=attachZoom(camera,orbit,canvas,reduced,hideReaction);
+
+  const reaction=get('reaction'), image=get('gif'), gifButton=get('gif-button');
+  let selected=null, gifOpen=false;
+  function hideReaction(){
+    const restoreFocus=reaction.contains(document.activeElement);
+    selected=null;
+    reaction.hidden=true;
+    image.removeAttribute('src');
+    if(restoreFocus)canvas.focus();
+  }
+  function reveal(tile){
+    selected=memes[tile.memeIndex];
+    tile.tapped=performance.now();
+    gifOpen=false;
+    get('frog-name').textContent=selected.name;
+    reaction.hidden=false;
+    image.src=selected.image;
+    image.alt=selected.name+'原图';
+    get('source').href=selected.source;
+    gifButton.hidden=!selected.animation;
+    gifButton.textContent='看原版动图';
+    gifButton.setAttribute('aria-expanded','false');
+  }
+  get('close').onclick=hideReaction;
+  gifButton.onclick=()=>{
+    if(!selected?.animation)return;
+    gifOpen=!gifOpen;
+    image.alt=selected.name+(gifOpen?'动图':'原图');
+    image.src=gifOpen?selected.animation:selected.image;
+    gifButton.textContent=gifOpen?'收起动图':'看原版动图';
+    gifButton.setAttribute('aria-expanded',String(gifOpen));
+  };
+
+  let formation='tree', morph=null, lastShadow=0;
+  const buttons=[...controls.querySelectorAll('[data-formation]')];
+
+  function switchFormation(name){
+    if(name===formation)return;
+    zoom.reset();
+    formation=name;
+    illumination.setShape(name);
+    litUntil=0;
+    labelScene(name);
+    hideReaction();
+    for(const button of buttons){
+      button.setAttribute('aria-pressed',String(button.dataset.formation===name));
+    }
+    const slots=mosaic.layouts[name];
+    if(reduced){
+      mosaic.entries.forEach((tile,i)=>{
+        tile.position.copy(slots[i].position);
+        tile.attachment=slots[i].attachment??0;
+        tile.formScale=slots[i].scale;
+      });
+      treeDecorations.visible=name==='tree';
+      renderer.shadowMap.needsUpdate=true;
+      return;
+    }
+    treeDecorations.visible=false;
+    const starts=mosaic.entries.map(tile=>({
+      position:tile.position.clone(),attachment:tile.attachment,roll:tile.roll,scale:tile.formScale
+    }));
+    morph={at:performance.now(),starts,slots};
+  }
+  function animateFormation(t){
     if(!morph)return;
     const elapsed=(t-morph.at)/1000;
     mosaic.entries.forEach((tile,i)=>{
       const p=T.MathUtils.clamp((elapsed-tile.delay)/1.25,0,1);
       const smooth=p*p*(3-2*p);
-      const spread=Math.sin(p*Math.PI)**1.40;
-      const {position,rotation}=morph.slots[i];
-      const from=morph.starts[i];
-      tile.position.lerpVectors(from.position,position,smooth).addScaledVector(tile.burst,spread);
-      roll.setFromAxisAngle(tile.axis,smooth*Math.PI*2);
-      tile.rotation.slerpQuaternions(from.rotation,rotation,smooth).multiply(roll);
+      const spread=.16*Math.sin(p*Math.PI);
+      const from=morph.starts[i], to=morph.slots[i];
+      tile.position.lerpVectors(from.position,to.position,smooth).addScaledVector(tile.burst,spread);
+      tile.attachment=T.MathUtils.lerp(from.attachment,to.attachment??0,smooth);
+      tile.roll=from.roll*(1-smooth)+.35*Math.sin(p*turn)*(i%2?1:-1);
+      tile.formScale=T.MathUtils.lerp(from.scale,to.scale,smooth);
     });
     if(elapsed>=1.48){
       morph=null;
+      treeDecorations.visible=formation==='tree';
+      illumination.celebrate(formation==='tree'?topper.position.y:5.6);
       renderer.shadowMap.needsUpdate=true;
-      notify('已排成'+formationNames[current]);
+    }else if(t-lastShadow>90){
+      lastShadow=t;
+      renderer.shadowMap.needsUpdate=true;
     }
   }
-  formationButtons.forEach(button=>button.onclick=()=>form(button.dataset.formation));
-  get('scatter').onclick=()=>form(current,true);
-  get('snow').onclick=event=>{snow.visible=!snow.visible;event.currentTarget.setAttribute('aria-pressed',String(snow.visible))};
-  get('spin').onclick=event=>{orbit.autoRotate=!orbit.autoRotate;event.currentTarget.setAttribute('aria-pressed',String(orbit.autoRotate))};
-  get('reset').onclick=()=>{orbit.autoRotate=false;get('spin').setAttribute('aria-pressed','false');orbit.reset();resize();notify('视角已恢复')};
-  if(matchMedia('(pointer: coarse)').matches)get('hint').textContent='单指旋转 · 双指缩放 · 轻点奶蛙';
-
-  function hideReaction(){
-    selected=null;gifOpen=false;get('reaction').hidden=true;get('gif').removeAttribute('src');
-  }
-  function reveal(f) {
-    selected=memes[f.memeIndex];f.tapped=performance.now();gifOpen=false;
-    get('frog-name').textContent=selected.name;get('reaction').hidden=false;
-    get('gif').src=selected.image;get('gif').alt=selected.name+'原图';get('gif-button').textContent='看原版动图';
-    get('gif-button').setAttribute('aria-expanded','false');
-    playBell(880);
-  }
-  get('close').onclick=hideReaction;
-  get('gif-button').onclick=()=>{
-    if(!selected)return;
-    gifOpen=!gifOpen;
-    const image=get('gif');image.alt=selected.name+(gifOpen?'动图':'原图');
-    if(gifOpen)image.src='assets/'+selected.key+'-anim.webp';
-    else image.src=selected.image;
-    get('gif-button').textContent=gifOpen?'收起动图':'看原版动图';
-    get('gif-button').setAttribute('aria-expanded',String(gifOpen));
-  };
+  for(const button of buttons)button.onclick=()=>switchFormation(button.dataset.formation);
 
   const ray=new T.Raycaster(), ndc=new T.Vector2();
-  const interactables=mosaic.meshes;
+  const starCenter=new T.Vector3();
+
   function pick(event){
-    const bounds=renderer.domElement.getBoundingClientRect();
+    const bounds=canvas.getBoundingClientRect();
     ndc.set((event.clientX-bounds.left)/bounds.width*2-1,1-(event.clientY-bounds.top)/bounds.height*2);
+    if(treeDecorations.visible){
+      starCenter.copy(topper.position).project(camera);
+      const distance=Math.hypot((ndc.x-starCenter.x)*bounds.width/2,(ndc.y-starCenter.y)*bounds.height/2);
+      const radius=bounds.height*.33*camera.projectionMatrix.elements[5]/camera.position.distanceTo(topper.position);
+      if(distance<Math.max(21,radius))return topper;
+    }
     ray.setFromCamera(ndc,camera);
-    const hit=ray.intersectObjects(interactables,false)[0];
-    return hit ? hit.object.userData.items[hit.instanceId] : null;
+    const hit=ray.intersectObjects(treeDecorations.visible?[trunk,...mosaic.meshes]:mosaic.meshes,false)[0];
+    return hit?.object.userData.tile ?? null;
   }
   let down=null, keyboardFrog=-1;
-  const canvas=renderer.domElement;
-  canvas.addEventListener('pointerdown',e=>{down=e.isPrimary?{x:e.clientX,y:e.clientY,id:e.pointerId}:null});
+  canvas.addEventListener('pointerdown',e=>{down=e.isPrimary&&e.button===0?{x:e.clientX,y:e.clientY,id:e.pointerId}:null});
   canvas.addEventListener('pointercancel',()=>{down=null});
   canvas.addEventListener('pointerup',e=>{
     if(!down||e.pointerId!==down.id||Math.hypot(down.x-e.clientX,down.y-e.clientY)>8){down=null;return}
     down=null;const item=pick(e);
-    if(item)reveal(item);
+    if(item===topper)lightStar();
+    else if(item)reveal(item);
   });
   let hoverTime=-Infinity;
   canvas.addEventListener('pointermove',e=>{
+    if(down&&Math.hypot(down.x-e.clientX,down.y-e.clientY)>8)down=null;
     if(e.pointerType!=='mouse'||e.timeStamp-hoverTime<55)return;
     hoverTime=e.timeStamp;
     canvas.style.cursor=down?'grabbing':pick(e)?'pointer':'grab';
   });
+
+  const up=new T.Vector3(0,1,0);
+  const relative=new T.Vector3();
   canvas.addEventListener('keydown',e=>{
-    const movement={ArrowLeft:-.15,ArrowRight:.15};
-    if(e.key in movement){
-      e.preventDefault();const relative=camera.position.clone().sub(orbit.target);
-      relative.applyAxisAngle(new T.Vector3(0,1,0),movement[e.key]);camera.position.copy(orbit.target).add(relative);
+    relative.copy(camera.position).sub(orbit.target);
+    if(e.key==='ArrowLeft'||e.key==='ArrowRight'){
+      e.preventDefault();
+      relative.applyAxisAngle(up,e.key==='ArrowLeft'?-.15:.15);
+      camera.position.copy(orbit.target).add(relative);
       orbit.update();
     }else if(['-','+','='].includes(e.key)){
-      e.preventDefault();const relative=camera.position.clone().sub(orbit.target);
-      relative.setLength(T.MathUtils.clamp(relative.length()+(e.key==='-'?1:-1),orbit.minDistance,orbit.maxDistance));
-      camera.position.copy(orbit.target).add(relative);orbit.update();
+      e.preventDefault();
+      zoom.step(e.key==='-'?-1:1);
+    }else if(e.key==='0'){
+      zoom.reset();
+    }else if(e.code==='Space'&&treeDecorations.visible){
+      e.preventDefault();
+      if(!e.repeat)lightStar();
     }else if(e.key==='Enter'){
-      const visible=mosaic.entries.filter(f=>f.position.x*camera.position.x+f.position.z*camera.position.z>=0);
+      const visible=mosaic.entries.filter(f=>f.formScale>=.02&&f.position.x*camera.position.x+f.position.z*camera.position.z>=0);
       if(visible.length)reveal(visible[(++keyboardFrog)%visible.length]);
     }
   });
   document.addEventListener('keydown',e=>{if(e.key==='Escape')hideReaction()});
 
+  let framedAngle;
+  function frameTree(){
+    framedAngle=orbit.getPolarAngle();
+    const sinElevation=Math.cos(framedAngle);
+    const cosElevation=Math.sin(framedAngle);
+    const halfHeight=.91*Math.tan(T.MathUtils.degToRad(camera.fov/2));
+    const halfWidth=halfHeight*camera.aspect;
+    let distance=0;
+    for(const [y,radius] of treeProfile){
+      // Project each circular section against the horizontal and vertical frustum planes.
+      const height=y-orbit.target.y;
+      const depth=height*sinElevation;
+      const vertical=height*cosElevation/halfHeight;
+      distance=Math.max(distance,
+        depth+radius*Math.hypot(cosElevation,1/halfWidth),
+        depth+vertical+radius*Math.abs(cosElevation-sinElevation/halfHeight),
+        depth-vertical+radius*Math.abs(cosElevation+sinElevation/halfHeight));
+    }
+    relative.copy(camera.position).sub(orbit.target).setLength(distance);
+    camera.position.copy(orbit.target).add(relative);
+    camera.lookAt(orbit.target);
+  }
   function resize(){
     const {clientWidth:w,clientHeight:h}=world;
-    viewportWidth=w;
-    renderer.setSize(w,h,false);camera.aspect=w/h;
-    camera.fov=w>730?37:Math.min(69,Math.max(36,42*h/w*.55));
-    camera.setViewOffset(w,h,w>730?-w*.134:0,w>730?0:-h*.035,w,h);
-    camera.updateProjectionMatrix();
+    if(!w||!h)return;
+    renderer.setSize(w,h,false);
+    illumination.resize(canvas.height);
+    dust.resize(w,h,renderer.getPixelRatio());
+    camera.aspect=w/h;
+    frameTree();
+    zoom.resize(w,h);
   }
   new ResizeObserver(resize).observe(world);
   resize();
 
+  let last=0;
   renderer.setAnimationLoop(t=>{
     const dt=Math.min(.05,(t-(last||t))/1000);last=t;
     orbit.update(dt);
+    zoom.update(dt);
+    if(Math.abs(orbit.getPolarAngle()-framedAngle)>.0001)frameTree();
     if(!reduced){
-      if(snow.visible){
-        for(let i=0;i<snowPositions.count;i++){
-          const j=i*3;snowPositions.array[j]+=Math.sin(t*.0008+i)*dt*.25;
-          snowPositions.array[j+1]-=speed[i]*dt;if(snowPositions.array[j+1]<-.28)snowPositions.array[j+1]=20;
-        }
-        snowPositions.needsUpdate=true;
-      }
-      glitter.rotation.y=t*.000055;
+      dust.update(dt,orbit.getAzimuthalAngle());
+      sparkles.material.opacity=.82+.10*Math.sin(t*.0019);
+      garlandClock.value+=dt;
+      illumination.update(dt);
     }
-    animateForm(t);
+    const flash=litUntil>t ? (reduced?1:(litUntil-t)/1200) : 0;
+    topper.material.emissiveIntensity=.47+flash*2.3;
+    halo.scale.setScalar(3.4+flash*2.2);
+    topper.rotation.y=orbit.getAzimuthalAngle()+(reduced?0:.24*Math.sin(t*.0013));
+    animateFormation(t);
     mosaic.draw(t,reduced);
-    const topperTarget=current==='tree'&&!morph?1:0;
-    topperSize=reduced?topperTarget:T.MathUtils.damp(topperSize,topperTarget,7,dt);
-    topper.visible=topperSize>.025;topperGlow.visible=topper.visible;
-    ribbons.visible=topper.visible;
-    ribbons.scale.setScalar(topperSize);
-    topper.scale.setScalar(topperSize);
-    topperGlow.material.opacity=topperSize*.74;
-    if(!reduced)topper.rotation.y=.33*Math.sin(t*.0013);
-    if(morph&&t-lastShadow>90){
-      renderer.shadowMap.needsUpdate=true;
-      lastShadow=t;
-    }
-
     renderer.render(scene,camera);
   });
-  world.dataset.ready='true';
+  mosaic.ready.then(()=>{world.dataset.ready='true'}).catch(error=>{
+    console.error(error);
+    world.dataset.ready='partial';
+  });
 }
 
-let audio=null, tune=null, soundOn=false;
-function playBell(frequency,duration=.27){
-  if(!audio||!soundOn)return;
-  const at=audio.currentTime, gain=audio.createGain();
-  gain.gain.setValueAtTime(.0001,at);
-  gain.gain.exponentialRampToValueAtTime(.1,at+.013);
-  gain.gain.exponentialRampToValueAtTime(.0001,at+duration+.11);
-  gain.connect(audio.destination);
-  const tone=audio.createOscillator();
-  tone.type='sine';tone.frequency.value=frequency;tone.connect(gain);
-  tone.start(at);tone.stop(at+duration+.13);tone.onended=()=>{tone.disconnect();gain.disconnect()};
-}
-get('sound').onclick=async e=>{
-  const button=e.currentTarget;
-  button.disabled=true;
-  try{
-    if(soundOn){
-      soundOn=false;clearInterval(tune);await audio.suspend();
-    }else{
-      audio=audio||new (window.AudioContext||window.webkitAudioContext)();
-      await audio.resume();soundOn=true;
-      const notes=[659,659,659,0,659,659,659,0,659,784,523,587,659,0,0,0,698,698,698,698,698,659,659,659,659,587,587,659,587,0,784,0];
-      let step=0;
-      const play=()=>{const note=notes[step++%notes.length];if(note)playBell(note,.37)};
-      play();tune=setInterval(play,319);
-    }
-    button.setAttribute('aria-pressed',String(soundOn));
-    button.querySelector('span').textContent=soundOn?'音乐开':'音乐关';
-    icon(button.querySelector('i'),soundOn?'sound':'mute');
-  }catch{get('status').textContent='浏览器暂时无法播放音乐'}
-  finally{button.disabled=false}
-};
-try{
+try {
   start();
-}catch(error){
+} catch(error) {
   console.error(error);
+  get('zoom').hidden=true;
+  controls.hidden=true;
   get('unsupported').hidden=false;
 }

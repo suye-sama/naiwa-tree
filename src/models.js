@@ -4,47 +4,94 @@ export function random(seed) {
   return () => ((seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296);
 }
 
-const sphere = new T.SphereGeometry(1, 26, 18);
 export const matte = (color, roughness = 0.72, metalness = 0) =>
   new T.MeshStandardMaterial({ color, roughness, metalness });
 
-export function ellipsoid(parent, material, x,y,z, sx,sy,sz) {
-  const mesh = new T.Mesh(sphere, material);
-  mesh.position.set(x,y,z);
-  mesh.scale.set(sx,sy,sz);
-  parent.add(mesh);
-  return mesh;
+export const garlandTurns = 6.5;
+export const hangerDrop = .24;
+
+class GarlandCurve extends T.Curve {
+  getPoint(t, point = new T.Vector3()) {
+    const angle = Math.PI/2 + Math.PI*2*garlandTurns*(t-1);
+    const radius = .16 + 3.43*(1-t);
+    return point.set(radius*Math.cos(angle),1.61+7.55*t,radius*Math.sin(angle));
+  }
 }
 
-export function gift(parent, x,z,size,color,ribbon,rotation){
-  const gift=new T.Group();
-  gift.position.set(x,0,z);gift.rotation.y=rotation;parent.add(gift);
-  const body=matte(color,.55), wrap=matte(ribbon,.36,.25);
-  function box(w,h,d,y,material){
-    const part=new T.Mesh(new T.BoxGeometry(w,h,d),material);
-    part.position.y=y;
-    gift.add(part);
+export const treeGarland = new GarlandCurve();
+
+export function woodenTrunk() {
+  const canvas = document.createElement('canvas');
+  const width = canvas.width = 256;
+  const height = canvas.height = 512;
+  const ctx = canvas.getContext('2d');
+  const r = random(23718);
+  ctx.fillStyle = '#8a5a3b';
+  ctx.fillRect(0,0,width,height);
+
+  const tones = ['#3f231a','#6a422c','#ba8355','#d9a471'];
+  for (let i=0;i<180;i++) {
+    const x = r()*width;
+    const drift = 2 + r()*7;
+    const phase = r()*Math.PI*2;
+    ctx.strokeStyle = tones[i%tones.length];
+    ctx.globalAlpha = .17 + r()*.42;
+    ctx.lineWidth = .55 + r()*4;
+    ctx.beginPath();
+    for (const offset of [-width,0,width]) {
+      ctx.moveTo(x+offset,-12);
+      for (let y=0;y<=height;y+=8) {
+        const grain = Math.sin(y*.021+phase) + .36*Math.sin(y*.073+phase);
+        ctx.lineTo(x+offset+drift*grain,y);
+      }
+    }
+    ctx.stroke();
   }
-  box(size,size*.75,size,.375*size,body);
-  box(size*1.06,size*.17,size*1.06,size*.78,body);
-  box(size*.13,size*.88,size*1.08,size*.441,wrap);
-  box(size*1.08,size*.879,size*.13,size*.443,wrap);
-  for(const s of [-1,1]){
-    const bow=new T.Mesh(new T.TorusGeometry(size*.145,size*.032,8,18),wrap);
-    bow.rotation.z=s*.48;bow.scale.x=1.35;bow.position.set(s*size*.14,size*.99,0);gift.add(bow);
+  ctx.globalAlpha = .34;
+  ctx.strokeStyle = '#472a1d';
+  for (const [x,y] of [[43,110],[134,268],[219,423]]) {
+    for (let ring=1;ring<=4;ring++) {
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.ellipse(x,y,ring*1.8,ring*6,.15,0,Math.PI*2);
+      ctx.stroke();
+    }
   }
-  ellipsoid(gift,wrap,0,size*.884,0,size*.073,size*.062,size*.073);
+
+  const grain = new T.CanvasTexture(canvas);
+  grain.colorSpace = T.SRGBColorSpace;
+  const profile = [
+    [0,.015],[.41,.015],[.36,.12],[.31,.36],[.285,1.6],[.235,3.7],[.16,6.4],[.075,8.78],[0,8.78]
+  ].map(([radius,y])=>new T.Vector2(radius,y));
+  const trunk = new T.Mesh(new T.LatheGeometry(profile,28),new T.MeshStandardMaterial({
+    map:grain,bumpMap:grain,bumpScale:.065,roughness:.94
+  }));
+  trunk.castShadow = true;
+  trunk.receiveShadow = true;
+  return trunk;
 }
+
 export function starTopper() {
-  const shape = new T.Shape();
-  for(let i=0;i<10;i++){
-    const angle = Math.PI/2 + Math.PI*i/5, r = i%2===0 ? .52 : .245;
-    const x = r*Math.cos(angle), y = r*Math.sin(angle);
-    if(i===0)shape.moveTo(x,y);else shape.lineTo(x,y);
+  const outline = Array.from({length:10},(_,i)=>{
+    const angle = Math.PI/2 + Math.PI*i/5;
+    const radius = i%2===0 ? .61 : .30;
+    return [radius*Math.cos(angle),radius*Math.sin(angle),0];
+  });
+  const positions = [];
+  const colors = [];
+  for (let i=0;i<outline.length;i++) {
+    const a=outline[i], b=outline[(i+1)%outline.length];
+    positions.push(...a,...b,0,0,.22, ...b,...a,0,0,-.22);
+    const facet = new T.Color(i%2===0 ? 0xffbe4c : 0xffe7a2);
+    for (let side=0;side<2;side++) {
+      colors.push(...facet.toArray(),...facet.toArray(),1,.96,.74);
+    }
   }
-  shape.closePath();
-  return new T.Mesh(
-    new T.ExtrudeGeometry(shape,{depth:.13,bevelThickness:.035,bevelSize:.04,bevelSegments:2}).translate(0,0,-.065),
-    new T.MeshStandardMaterial({color:0xffd477,roughness:.28,metalness:.43,emissive:0xf0a436,emissiveIntensity:1.12})
-  );
+  const geometry = new T.BufferGeometry();
+  geometry.setAttribute('position',new T.Float32BufferAttribute(positions,3));
+  geometry.setAttribute('color',new T.Float32BufferAttribute(colors,3));
+  geometry.computeVertexNormals();
+  return new T.Mesh(geometry,new T.MeshStandardMaterial({
+    vertexColors:true,roughness:.24,metalness:.52,emissive:0xff9721,emissiveIntensity:.47
+  }));
 }

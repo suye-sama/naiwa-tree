@@ -1,53 +1,64 @@
 <!doctype html>
 <html lang="zh-CN">
 <head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#090e19">
-<title>奶蛙圣诞树 · 冬夜奇遇</title>
-<link rel="icon" href="data:,">
-<link rel="stylesheet" href="style.css">
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#000000">
+  <title>奶蛙圣诞树</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="style.css?v=16">
 </head>
 <body>
-<main>
-  <div id="world" aria-label="可旋转、重组的 3D 奶蛙表情"></div>
-  <div class="veil" aria-hidden="true"></div>
-  <header class="top">
-    <a class="brand" href="./"><span class="brand-icon" aria-hidden="true">✦</span><span>奶蛙圣诞夜</span></a>
-    <button id="sound" class="quiet" type="button" aria-pressed="false"><i data-icon="mute"></i><span>音乐关</span></button>
-  </header>
-  <section class="intro">
-    <p class="eyebrow"><span></span> NAIWA CHRISTMAS</p>
-    <h1>奶蛙<br>圣诞树<span> ✦</span></h1>
-    <p class="blurb">散开、飞舞，再拼成一个新形状。</p>
-    <nav class="formations" aria-label="切换立体造型">
-      <button type="button" data-formation="tree" aria-pressed="true"><i data-icon="pine"></i>圣诞树</button>
-      <button type="button" data-formation="heart" aria-pressed="false"><i data-icon="heart"></i>爱心</button>
-      <button type="button" data-formation="star" aria-pressed="false"><i data-icon="star"></i>星星</button>
-    </nav>
-    <div class="mosaic-actions">
-      <button id="scatter" type="button"><i data-icon="shuffle"></i>散开重组</button>
-      <span id="total"></span>
+  <main>
+    <div class="stage">
+      <div id="world"></div>
+      <div id="zoom" role="group" aria-label="视角缩放">
+        <button id="zoom-out" type="button" title="缩小" aria-label="缩小" disabled>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14"/></svg>
+        </button>
+        <output id="magnification" aria-label="放大倍数">1.0×</output>
+        <button id="zoom-in" type="button" title="放大" aria-label="放大">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M12 5v14"/></svg>
+        </button>
+        <button id="fit" type="button" title="恢复全景" aria-label="恢复全景">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V5q0-1 1-1h4m6 0h4q1 0 1 1v4m0 6v4q0 1-1 1h-4m-6 0H5q-1 0-1-1v-4"/></svg>
+        </button>
+        <span id="zoom-hint" hidden></span>
+      </div>
+      <audio id="music" loop preload="none" src="assets/winter-bells.wav"></audio>
+      <button id="sound" type="button" aria-label="背景音乐" aria-pressed="false">
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M9 17V6l11-2v11M9 10l11-2"/>
+          <ellipse cx="6" cy="17.7" rx="3" ry="2.4"/>
+          <ellipse cx="17" cy="15.7" rx="3" ry="2.4"/>
+        </svg>
+        <span>音乐关</span>
+      </button>
+      <span id="music-status" role="status"></span>
+      <section id="reaction" class="reaction" hidden aria-labelledby="frog-name">
+        <button class="close" id="close" type="button" aria-label="关闭">×</button>
+        <h2 id="frog-name"></h2>
+        <button id="gif-button" type="button" class="quiet" aria-expanded="false">看原版动图</button>
+        <img id="gif" alt="">
+        <a id="source" href="https://naiwahub.com/zh/memes" target="_blank" rel="noopener">表情来源 · Naiwa Hub</a>
+      </section>
+      <p id="unsupported" hidden>当前浏览器无法启动 WebGL。请启用硬件加速后重新打开。</p>
     </div>
-  </section>
-  <section id="reaction" class="reaction" hidden aria-labelledby="frog-name">
-    <button class="close tool" id="close" type="button" aria-label="关闭"><i data-icon="close"></i></button>
-    <p class="eyebrow">奶蛙表情</p><h2 id="frog-name"></h2>
-    <button id="gif-button" type="button" class="quiet" aria-expanded="false">看原版动图</button>
-    <img id="gif" alt="">
-  </section>
-  <div class="bottom">
-    <p class="gesture"><i data-icon="drag"></i> <span id="hint">拖动旋转 · 滚轮缩放 · 点击奶蛙</span></p>
-    <nav class="controls" aria-label="场景控制">
-      <button class="tool" id="snow" type="button" aria-label="飘雪" aria-pressed="true" title="飘雪"><i data-icon="snow"></i></button>
-      <button class="tool" id="spin" type="button" aria-label="自动旋转" aria-pressed="false" title="自动旋转"><i data-icon="orbit"></i></button>
-      <button class="tool" id="reset" type="button" aria-label="恢复视角" title="恢复视角"><i data-icon="reset"></i></button>
+    <nav class="formations" aria-label="场景控制">
+      <button type="button" data-formation="tree" aria-pressed="true">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2 6.6 9h2.6l-5 6h3l-4 5h17.6l-4-5h3l-5-6h2.6L12 2Zm0 18v2"/></svg>圣诞树
+      </button>
+      <button type="button" data-formation="heart" aria-pressed="false">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20.4C10 18.6 2.5 13.3 2.5 8.6A5.1 5.1 0 0 1 12 6a5.1 5.1 0 0 1 9.5 2.6c0 4.7-7.5 10-9.5 11.8Z"/></svg>爱心
+      </button>
+      <button type="button" data-formation="star" aria-pressed="false">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 2 3 6.5 7 .9-5.1 5 1.3 7L12 18l-6.2 3.4 1.3-7-5.1-5 7-.9Z"/></svg>星星
+      </button>
+      <button type="button" id="spin" aria-pressed="false">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 8a8.5 8.5 0 0 0-15.2-1M20 3v5h-5M4 16a8.5 8.5 0 0 0 15.2 1M4 21v-5h5"/><circle cx="12" cy="12" r="2"/></svg>自动旋转
+      </button>
     </nav>
-  </div>
-  <footer><a href="https://naiwahub.com/zh/memes?format=animated" target="_blank" rel="noopener">挂件图片与动图 · Naiwa Hub</a></footer>
-  <div id="status" role="status"></div>
-  <div id="unsupported" hidden>当前浏览器无法启动 WebGL。请启用硬件加速后重新打开。</div>
-</main>
-<script src="world.js" defer></script>
+  </main>
+  <script src="world.js?v=16" defer></script>
 </body>
 </html>

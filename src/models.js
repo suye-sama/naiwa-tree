@@ -13,7 +13,7 @@ export const hangerDrop = .24;
 class GarlandCurve extends T.Curve {
   getPoint(t, point = new T.Vector3()) {
     const angle = Math.PI/2 + Math.PI*2*garlandTurns*(t-1);
-    const radius = .16 + 3.43*(1-t);
+    const radius = .16 + 4.22*(1-t)**.91;
     return point.set(radius*Math.cos(angle),1.61+7.55*t,radius*Math.sin(angle));
   }
 }
@@ -74,7 +74,7 @@ export function woodenTrunk() {
 export function starTopper() {
   const outline = Array.from({length:10},(_,i)=>{
     const angle = Math.PI/2 + Math.PI*i/5;
-    const radius = i%2===0 ? .61 : .30;
+    const radius = i%2===0 ? .63 : .28;
     return [radius*Math.cos(angle),radius*Math.sin(angle),0];
   });
   const positions = [];
@@ -82,7 +82,7 @@ export function starTopper() {
   for (let i=0;i<outline.length;i++) {
     const a=outline[i], b=outline[(i+1)%outline.length];
     positions.push(...a,...b,0,0,.22, ...b,...a,0,0,-.22);
-    const facet = new T.Color(i%2===0 ? 0xffbe4c : 0xffe7a2);
+    const facet = new T.Color(i%2===0 ? 0x83bafc : 0xf3fbff);
     for (let side=0;side<2;side++) {
       colors.push(...facet.toArray(),...facet.toArray(),1,.96,.74);
     }
@@ -92,6 +92,6 @@ export function starTopper() {
   geometry.setAttribute('color',new T.Float32BufferAttribute(colors,3));
   geometry.computeVertexNormals();
   return new T.Mesh(geometry,new T.MeshStandardMaterial({
-    vertexColors:true,roughness:.24,metalness:.52,emissive:0xff9721,emissiveIntensity:.47
+    vertexColors:true,roughness:.17,metalness:.48,emissive:0x609dec,emissiveIntensity:.47
   }));
 }

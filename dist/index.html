@@ -6,7 +6,7 @@
   <meta name="theme-color" content="#000000">
   <title>奶蛙圣诞树</title>
   <link rel="icon" href="data:,">
-  <link rel="stylesheet" href="style.css?v=16">
+  <link rel="stylesheet" href="style.css?v=17">
 </head>
 <body>
   <main>
@@ -35,6 +35,12 @@
         <span>音乐关</span>
       </button>
       <span id="music-status" role="status"></span>
+      <button id="shake" type="button" title="摇一摇，也可以拖动树顶的星星" aria-label="摇一摇">
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M6 10a6 6 0 0 1 12 0c0 3 .7 4.3 2 6v1H4v-1c1.3-1.7 2-3 2-6ZM10 20a2.4 2.4 0 0 0 4 0M12 2v2M2 10q0-4 3-7m17 7q0-4-3-7"/>
+        </svg><span>摇一摇</span>
+      </button>
+      <div id="wish" role="status" hidden></div>
       <section id="reaction" class="reaction" hidden aria-labelledby="frog-name">
         <button class="close" id="close" type="button" aria-label="关闭">×</button>
         <h2 id="frog-name"></h2>
@@ -59,6 +65,6 @@
       </button>
     </nav>
   </main>
-  <script src="world.js?v=16" defer></script>
+  <script src="world.js?v=17" defer></script>
 </body>
 </html>

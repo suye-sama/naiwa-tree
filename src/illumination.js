@@ -112,17 +112,17 @@ function setFlare(cloud,i,point,color,size) {
 export function illuminate(scene,tree,topper) {
   const clock = {value:0};
   const pulse = {value:10};
-  const accent = {value:new T.Vector3(1,.69,.27)};
+  const accent = {value:new T.Vector3(.4,.69,1)};
   const rings = lightRings(clock,pulse,accent);
   scene.add(rings);
 
   const randomize = random(2407);
-  const lights = flares(125,clock);
-  const gold = [1,.68,.21], cream = [1,.91,.65], ice = [.44,.92,1];
-  for(let i=0;i<125;i++) {
-    const point = treeGarland.getPointAt((i+.2)/125);
-    const size = i%7===0 ? .70 : .19+.19*randomize();
-    setFlare(lights,i,point,i%3===0 ? cream : gold,size);
+  const lights = flares(260,clock);
+  const gold = [1,.68,.21], cream = [1,.94,.81], ice = [.52,.76,1];
+  for(let i=0;i<260;i++) {
+    const point = treeGarland.getPointAt((i+.2)/260);
+    const size = i%9===0 ? .84 : .19+.19*randomize();
+    setFlare(lights,i,point,i%3===0 ? cream : ice,size);
   }
   tree.add(lights);
 
@@ -132,7 +132,7 @@ export function illuminate(scene,tree,topper) {
   orbit.rotation.x=.25;
   const ellipse = new T.Mesh(
     new T.TorusGeometry(.85,.009,6,100),
-    new T.MeshBasicMaterial({...luminous,color:0xffdc86,opacity:.72})
+    new T.MeshBasicMaterial({...luminous,color:0xbadfff,opacity:.72})
   );
   ellipse.rotation.x=Math.PI/2;
   orbit.add(ellipse);
@@ -144,6 +144,10 @@ export function illuminate(scene,tree,topper) {
   }
   orbit.add(trail);
   tree.add(orbit);
+  const diamond=flares(2,clock);
+  setFlare(diamond,0,new T.Vector3(0,0,.245),[.29,.39,.53],3.15);
+  setFlare(diamond,1,new T.Vector3(.34,.095,.17),[.64,.68,.73],1.05);
+  topper.add(diamond);
 
   const burst = flares(360,clock);
   const origin = new T.Vector3();
@@ -159,15 +163,15 @@ export function illuminate(scene,tree,topper) {
   const point = new T.Vector3();
   return {
     resize(height) {
-      for(const cloud of [lights,trail,burst])cloud.material.uniforms.pixels.value=height*1.5;
+      for(const cloud of [lights,trail,burst,diamond])cloud.material.uniforms.pixels.value=height*1.5;
     },
-    celebrate(y) {
-      origin.set(0,y,0);
+    celebrate(y,x=0,z=0) {
+      origin.set(x,y,z);
       pulse.value=0;
       burst.visible=true;
     },
     setShape(name) {
-      accent.value.set(...({tree:gold,heart:[1,.26,.59],star:ice}[name]));
+      accent.value.set(...({tree:[.4,.69,1],heart:[1,.26,.59],star:ice}[name]));
       burst.visible=false;
       pulse.value=10;
     },

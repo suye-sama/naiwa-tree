@@ -43,7 +43,7 @@ button {
 }
 #world canvas:focus-visible { outline-offset: -4px; }
 
-#zoom, #sound, #music-status:not(:empty) {
+#zoom, #sound, #shake, #music-status:not(:empty) {
   position: absolute;
   top: max(14px, env(safe-area-inset-top));
   right: max(14px, env(safe-area-inset-right));
@@ -59,6 +59,35 @@ button {
   font-size: 14px;
 }
 #sound[aria-pressed="true"] { color: #ffdc98; border-color: currentColor; }
+#shake {
+  right: calc(max(14px, env(safe-area-inset-right)) + 108px);
+  color: #ffe2a2;
+}
+#shake:hover { border-color: #ffdc98; background-color: #292218; }
+#wish {
+  position: absolute;
+  bottom: 12px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: max-content;
+  max-width: 94vw;
+  text-align: center;
+  padding: 10px 20px;
+  font-size: 15px;
+  color: #fff1cf;
+  background: #0b1220ed;
+  border: 1px solid #ffc98b7a;
+  border-radius: 25px;
+  box-shadow: 0 0 22px #85c4ff33;
+  pointer-events: none;
+}
+@media(max-width: 735px){
+  #shake { width: 44px; padding: 0; justify-content:center; }
+  #shake span { display:none; }
+}
+@media(max-width: 365px){
+  #shake { top: calc(max(14px, env(safe-area-inset-top)) + 52px); right: 14px; }
+}
 #music-status:not(:empty) { top: calc(max(14px, env(safe-area-inset-top)) + 50px); }
 #zoom {
   left: max(14px, env(safe-area-inset-left));
@@ -130,7 +159,7 @@ button {
   font-weight: 550;
   white-space: nowrap;
 }
-.formations svg, #sound svg, #zoom svg {
+.formations svg, #sound svg, #zoom svg, #shake svg {
   width: 19px;
   height: 19px;
   fill: none;

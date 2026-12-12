@@ -5,6 +5,8 @@ import { createMosaic, formationNames, memes } from './mosaic.js';
 import { illuminate } from './illumination.js';
 import { addStardust } from './stardust.js';
 import { attachZoom } from './zoom.js';
+import { addFrost, addFestiveDecor } from './festive.js';
+import { attachPull } from './pull.js';
 
 const get = id => document.getElementById(id);
 const world = get('world');
@@ -38,7 +40,7 @@ sound.onclick=async ()=>{
 
 // The ends of these tapered sections bound the stand, ornaments and star.
 const treeProfile = [
-  [-.07,4.47],[1.6,4.47],[3.5,3.45],[5.45,2.63],[7.36,1.75],[8.95,.85],[10.2,.65]
+  [-.07,4.7],[1.6,4.72],[3.5,3.96],[5.45,3.03],[7.36,1.92],[8.95,1],[10.2,.65]
 ];
 
 function glowTexture(stops) {
@@ -65,19 +67,19 @@ function points(scene, count, positionAt, material) {
 function addTreeLights(scene) {
   const map = glowTexture([[0,1],[.24,1],[.41,.68],[.64,.18],[1,0]]);
   const r = random(76952);
-  const radiusAt = y => Math.max(.035,4.14-.456*y);
+  const radiusAt = y => Math.max(.035,4.58-.49*y);
   const fromPolar = (y,radius,angle) => [radius*Math.cos(angle),y,radius*Math.sin(angle)];
   const branchLight = () => {
     const y = .85+8.15*(1-(1-r())**.72);
     const angle = r()*turn;
-    const radius = radiusAt(y)*(.30+.86*Math.sqrt(r()));
+    const radius = radiusAt(y)*(.24+.75*Math.sqrt(r()));
     return fromPolar(y,radius,angle);
   };
   const material = (color,size,opacity) => new T.PointsMaterial({
     color,size,opacity,map,transparent:true,depthWrite:false,blending:T.AdditiveBlending,toneMapped:false
   });
-  points(scene,1720,branchLight,material(0xffe9bd,.138,.96));
-  return points(scene,165,branchLight,material(0xfff5d9,.245,.94));
+  points(scene,2220,branchLight,material(0xd2eeff,.118,.95));
+  return points(scene,255,branchLight,material(0xfff5d9,.235,.94));
 }
 
 function glowMaterial(color,opacity) {
@@ -91,8 +93,8 @@ function addGarland(parent) {
   const material=new T.ShaderMaterial({
     uniforms:{
       elapsed,
-      amber:{value:new T.Color(0xff9f39)},
-      white:{value:new T.Color(0xfff2cc)}
+      amber:{value:new T.Color(0x83bafa)},
+      white:{value:new T.Color(0xffffff)}
     },
     vertexShader:`
       varying float along;
@@ -120,8 +122,8 @@ function addGarland(parent) {
     toneMapped:false
   });
   parent.add(new T.Mesh(new T.TubeGeometry(treeGarland,768,.028,8),material));
-  parent.add(new T.Mesh(new T.TubeGeometry(treeGarland,768,.079,8),glowMaterial(0xffad59,.24)));
-  parent.add(new T.Mesh(new T.TubeGeometry(treeGarland,768,.15,8),glowMaterial(0xff962e,.065)));
+  parent.add(new T.Mesh(new T.TubeGeometry(treeGarland,768,.068,8),glowMaterial(0x8bcaff,.26)));
+  parent.add(new T.Mesh(new T.TubeGeometry(treeGarland,768,.14,8),glowMaterial(0x6babff,.095)));
   return elapsed;
 }
 
@@ -160,7 +162,7 @@ function start() {
   const canvas=renderer.domElement;
   canvas.tabIndex=0;
   function labelScene(name){
-    const hint=name==='tree' ? '点击树顶或按空格点亮星星。' : '';
+    const hint=name==='tree' ? '拖动星星或树干，松手摇一摇。按空格点亮星星。' : '';
     canvas.setAttribute('aria-label',formationNames[name]+'场景。拖动或方向键旋转，加号和减号缩放，放大后双指或右键平移，按 0 复位。回车查看奶蛙。'+hint);
   }
   labelScene('tree');
@@ -198,9 +200,11 @@ function start() {
   const fill=new T.DirectionalLight(0xe2e9ff,.56);
   fill.position.set(6,5,4);scene.add(fill);
 
-  const mosaic=createMosaic(scene);
+  const rig=new T.Group();
+  scene.add(rig);
+  const mosaic=createMosaic(rig);
   const treeDecorations=new T.Group();
-  scene.add(treeDecorations);
+  rig.add(treeDecorations);
   const trunk=woodenTrunk();
   treeDecorations.add(trunk);
   const topper=starTopper();
@@ -209,7 +213,7 @@ function start() {
   treeDecorations.add(topper);
   const softGlow=glowTexture([[0,1],[.14,.60],[.39,.16],[1,0]]);
   const halo=new T.Sprite(new T.SpriteMaterial({
-    color:0xffc368,map:softGlow,transparent:true,opacity:.78,blending:T.AdditiveBlending,depthWrite:false
+    color:0xa6d8ff,map:softGlow,transparent:true,opacity:.82,blending:T.AdditiveBlending,depthWrite:false
   }));
   halo.position.set(0,9.53,.06);
   halo.scale.setScalar(3.4);
@@ -218,17 +222,31 @@ function start() {
   const garlandClock=addGarland(treeDecorations);
   addHangers(treeDecorations,mosaic.layouts.tree);
   const sparkles=addTreeLights(treeDecorations);
+  const frost=addFrost(treeDecorations);
+  const decor=addFestiveDecor(treeDecorations,mosaic.layouts.tree);
 
   const illumination=illuminate(scene,treeDecorations,topper);
   let litUntil=0;
   function lightStar(){
     hideReaction();
     litUntil=performance.now()+1200;
-    if(!reduced)illumination.celebrate(topper.position.y);
+    if(!reduced){
+      const at=topper.getWorldPosition(starCenter);
+      illumination.celebrate(at.y,at.x,at.z);
+    }
   }
 
   const dust=addStardust(scene);
   const zoom=attachZoom(camera,orbit,canvas,reduced,hideReaction);
+  const wish=get('wish');
+  let wishTimer;
+  function showWish(text){
+    hideReaction();
+    clearTimeout(wishTimer);
+    wish.textContent=text;
+    wish.hidden=false;
+    wishTimer=setTimeout(()=>wish.hidden=true,3000);
+  }
 
   const reaction=get('reaction'), image=get('gif'), gifButton=get('gif-button');
   let selected=null, gifOpen=false;
@@ -240,6 +258,7 @@ function start() {
     if(restoreFocus)canvas.focus();
   }
   function reveal(tile){
+    wish.hidden=true;
     selected=memes[tile.memeIndex];
     tile.tapped=performance.now();
     gifOpen=false;
@@ -269,6 +288,8 @@ function start() {
     if(name===formation)return;
     zoom.reset();
     formation=name;
+    wish.hidden=true;
+    get('shake').hidden=name!=='tree';
     illumination.setShape(name);
     litUntil=0;
     labelScene(name);
@@ -309,7 +330,7 @@ function start() {
     if(elapsed>=1.48){
       morph=null;
       treeDecorations.visible=formation==='tree';
-      illumination.celebrate(formation==='tree'?topper.position.y:5.6);
+      illumination.celebrate(formation==='tree'?topper.position.y*rig.userData.height:5.6);
       renderer.shadowMap.needsUpdate=true;
     }else if(t-lastShadow>90){
       lastShadow=t;
@@ -325,15 +346,27 @@ function start() {
     const bounds=canvas.getBoundingClientRect();
     ndc.set((event.clientX-bounds.left)/bounds.width*2-1,1-(event.clientY-bounds.top)/bounds.height*2);
     if(treeDecorations.visible){
-      starCenter.copy(topper.position).project(camera);
+      topper.getWorldPosition(starCenter).project(camera);
       const distance=Math.hypot((ndc.x-starCenter.x)*bounds.width/2,(ndc.y-starCenter.y)*bounds.height/2);
       const radius=bounds.height*.33*camera.projectionMatrix.elements[5]/camera.position.distanceTo(topper.position);
       if(distance<Math.max(21,radius))return topper;
     }
     ray.setFromCamera(ndc,camera);
-    const hit=ray.intersectObjects(treeDecorations.visible?[trunk,...mosaic.meshes]:mosaic.meshes,false)[0];
+    const hit=ray.intersectObjects(treeDecorations.visible?[trunk,...decor.tags,...mosaic.meshes]:mosaic.meshes,false)[0];
+    if(hit?.object===trunk||hit?.object.userData.wish)return hit.object;
     return hit?.object.userData.tile ?? null;
   }
+  const pull=attachPull({canvas,camera,orbit,rig,tiles:mosaic.entries,tree:treeDecorations,
+    pick,topper,trunk,reduced,hideReaction,release(amount){
+      if(amount<.1||reduced)return;
+      const at=topper.getWorldPosition(starCenter);
+      illumination.celebrate(at.y-.42,at.x,at.z);
+      litUntil=performance.now()+1050;
+    }});
+  get('shake').onclick=()=>{
+    pull.shake();
+    showWish('试试拉住树顶的星星，再松开！');
+  };
   let down=null, keyboardFrog=-1;
   canvas.addEventListener('pointerdown',e=>{down=e.isPrimary&&e.button===0?{x:e.clientX,y:e.clientY,id:e.pointerId}:null});
   canvas.addEventListener('pointercancel',()=>{down=null});
@@ -341,6 +374,11 @@ function start() {
     if(!down||e.pointerId!==down.id||Math.hypot(down.x-e.clientX,down.y-e.clientY)>8){down=null;return}
     down=null;const item=pick(e);
     if(item===topper)lightStar();
+    else if(item===trunk)pull.shake();
+    else if(item?.userData?.wish){
+      showWish(item.userData.wish);
+      pull.shake();
+    }
     else if(item)reveal(item);
   });
   let hoverTime=-Infinity;
@@ -380,12 +418,12 @@ function start() {
     framedAngle=orbit.getPolarAngle();
     const sinElevation=Math.cos(framedAngle);
     const cosElevation=Math.sin(framedAngle);
-    const halfHeight=.91*Math.tan(T.MathUtils.degToRad(camera.fov/2));
+    const halfHeight=.965*Math.tan(T.MathUtils.degToRad(camera.fov/2));
     const halfWidth=halfHeight*camera.aspect;
     let distance=0;
     for(const [y,radius] of treeProfile){
       // Project each circular section against the horizontal and vertical frustum planes.
-      const height=y-orbit.target.y;
+      const height=y*rig.userData.height-orbit.target.y;
       const depth=height*sinElevation;
       const vertical=height*cosElevation/halfHeight;
       distance=Math.max(distance,
@@ -404,6 +442,10 @@ function start() {
     illumination.resize(canvas.height);
     dust.resize(w,h,renderer.getPixelRatio());
     camera.aspect=w/h;
+    rig.userData.height=1+.135*(1-T.MathUtils.smoothstep(camera.aspect,.49,.78));
+    const targetY=4.45*rig.userData.height;
+    camera.position.y+=targetY-orbit.target.y;
+    orbit.target.y=targetY;
     frameTree();
     zoom.resize(w,h);
   }
@@ -423,10 +465,13 @@ function start() {
       illumination.update(dt);
     }
     const flash=litUntil>t ? (reduced?1:(litUntil-t)/1200) : 0;
-    topper.material.emissiveIntensity=.47+flash*2.3;
+    topper.material.emissiveIntensity=.26+flash*1.3;
     halo.scale.setScalar(3.4+flash*2.2);
     topper.rotation.y=orbit.getAzimuthalAngle()+(reduced?0:.24*Math.sin(t*.0013));
     animateFormation(t);
+    const motion=pull.update(dt);
+    frost(reduced?0:dt,canvas.height*1.48,motion.energy);
+    decor.update(reduced?0:t*.001,motion.swing);
     mosaic.draw(t,reduced);
     renderer.render(scene,camera);
   });
@@ -441,6 +486,7 @@ try {
 } catch(error) {
   console.error(error);
   get('zoom').hidden=true;
+  get('shake').hidden=true;
   controls.hidden=true;
   get('unsupported').hidden=false;
 }

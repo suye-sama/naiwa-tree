@@ -130,8 +130,8 @@ export function createMosaic(parent){
       // Sprite planes face the lens. The cap stays attached to the same pixel around the tree.
       sprite.center.lerpVectors(shape.center,shape.hook,tile.attachment);
       sprite.position.copy(tile.position);
-      sprite.material.rotation=tile.roll+jump*.36;
-      sprite.scale.set(shape.width*scale,shape.height*scale,1);
+      sprite.material.rotation=tile.roll+jump*.36+(tile.swing||0);
+      sprite.scale.set(shape.width*scale,shape.height*scale/parent.scale.y,1);
     }
   }
   return {entries,layouts:{...formations,tree:hangingPoses},meshes,ready,draw};
